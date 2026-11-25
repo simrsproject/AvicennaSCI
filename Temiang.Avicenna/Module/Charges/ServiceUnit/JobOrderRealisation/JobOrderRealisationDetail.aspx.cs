@@ -2343,7 +2343,7 @@ namespace Temiang.Avicenna.Module.Charges
                                 {
                                     if (AppSession.Parameter.HealthcareInitial == "RSI")
                                     {
-                                        if (!HttpContext.Current.IsDebuggingEnabled)
+                                        //if (!HttpContext.Current.IsDebuggingEnabled)
                                         {
                                             bool IsUsingUniqueAcsnNumber = AppParameter.IsYes(AppParameter.ParameterItem.IsUsingUniqueACSN);
 
