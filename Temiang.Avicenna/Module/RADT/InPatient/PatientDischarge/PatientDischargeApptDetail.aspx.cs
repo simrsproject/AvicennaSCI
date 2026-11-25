@@ -853,11 +853,68 @@ namespace Temiang.Avicenna.Module.RADT.InPatient
             foreach (var request in requests)
             {
                 var date = DateTime.ParseExact(request.Request.TglRencanaKontrol, "yyyy-MM-dd", null);
-                InpatientControlPlan.EnsureControlLetter(request,
+                var started = DateTime.Now;
+                var elapsed = System.Diagnostics.Stopwatch.StartNew();
+                ControlLetter.Insert.Response.Root insertResponse = null;
+                string controlNo = null;
+                string error = null;
+                var insertAttempted = false;
+                try
+                {
+                    controlNo = InpatientControlPlan.EnsureControlLetter(request,
                     () => new Common.BPJS.VClaim.v11.Service().GetRencanaKontrolByNoPeserta(
                         date.ToString("MM"), date.ToString("yyyy"), cardNo,
                         Common.BPJS.VClaim.Enum.FilterRencanaKontrol.TanggalRencanaKontrol),
-                    value => new Common.BPJS.VClaim.v11.Service().Insert(value));
+                        value =>
+                        {
+                            insertAttempted = true;
+                            insertResponse = new Common.BPJS.VClaim.v11.Service().Insert(value);
+                            return insertResponse;
+                        });
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                    throw;
+                }
+                finally
+                {
+                    elapsed.Stop();
+                    try
+                    {
+                        // BPJS calls cannot be rolled back with the discharge transaction.
+                        using (var scope = new esTransactionScope(esTransactionScopeOption.Suppress))
+                        {
+                            var log = new WebServiceAPILog
+                            {
+                                DateRequest = started,
+                                IPAddress = Request.UserHostAddress,
+                                UrlAddress = "RencanaKontrol/EnsureControlLetter",
+                                Params = JsonConvert.SerializeObject(new
+                                {
+                                    RegistrationNo = CurrentRegistration.RegistrationNo,
+                                    request.Request
+                                }),
+                                Response = JsonConvert.SerializeObject(new
+                                {
+                                    Status = error != null ? "Failed" : insertAttempted ? "Created" : "Existing",
+                                    NoSuratKontrol = controlNo,
+                                    InsertAttempted = insertAttempted,
+                                    MetaData = insertResponse != null ? insertResponse.MetaData : null,
+                                    Error = error
+                                }),
+                                Totalms = (int)Math.Min(elapsed.ElapsedMilliseconds, int.MaxValue)
+                            };
+                            log.Save();
+                            scope.Complete();
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // A logging failure must not hide the BPJS result or trigger another insert.
+                        System.Diagnostics.Trace.TraceError("Unable to write discharge SRK API log.");
+                    }
+                }
             }
         }
 
