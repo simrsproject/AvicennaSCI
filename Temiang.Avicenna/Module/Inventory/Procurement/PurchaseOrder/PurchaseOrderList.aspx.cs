@@ -19,6 +19,11 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
 
     public partial class PurchaseOrderList : BasePage
     {
+        // Controls declared here to keep the generated designer untouched.
+        protected System.Web.UI.HtmlControls.HtmlTableRow trConsignmentPr;
+        protected RadComboBox cboConsignmentPr;
+        protected System.Web.UI.WebControls.ImageButton btnFilterConsignmentPr;
+
         private bool _isHideEmptySearchMessage = false;
 
         protected override void OnInit(EventArgs e)
@@ -46,6 +51,7 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
             ProgramID = string.IsNullOrEmpty(Request.QueryString["cons"]) || Request.QueryString["cons"] == "0"
                             ? AppConstant.Program.PurchaseOrder
                             : AppConstant.Program.PurchaseOrderConsignment;
+            trConsignmentPr.Visible = Request.QueryString["cons"] != "1";
             if (!string.IsNullOrEmpty(Request.QueryString["suptype"]))
             {
                 ProgramID = AppConstant.Program.PurchaseOrderFilteredBySupplierType;
@@ -734,6 +740,15 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
         //    }
         //}
 
+        private void ApplyPurchaseRequestConsignmentFilter(ItemTransactionQuery query)
+        {
+            // The consignment menu always stays restricted, including restored filter values.
+            if (Request.QueryString["cons"] == "1" || cboConsignmentPr.SelectedValue == "1")
+                query.Where(query.IsConsignment == true);
+            else if (cboConsignmentPr.SelectedValue == "0")
+                query.Where(query.Or(query.IsConsignment.IsNull(), query.IsConsignment == false));
+        }
+
         private int CountPurchaseRequestPendings()
         {
             var query = new ItemTransactionQuery("a");
@@ -840,12 +855,7 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
                 );
             }
 
-            if (Request.QueryString["cons"] == "1")
-            {
-                query.Where(
-                    query.IsConsignment == true
-                );
-            }
+            ApplyPurchaseRequestConsignmentFilter(query);
 
             var iCount = System.Convert.ToInt32(query.LoadDataTable().Rows[0][0]);
             return iCount;
@@ -861,7 +871,8 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
                                 string.IsNullOrEmpty(cboSearchFromUnit.SelectedValue) &&
                                 string.IsNullOrEmpty(cboSearchToUnit.SelectedValue) &&
                                 string.IsNullOrEmpty(cboSRItemTypePr.SelectedValue) &&
-                                string.IsNullOrEmpty(cboItemGroupPr.SelectedValue);
+                                string.IsNullOrEmpty(cboItemGroupPr.SelectedValue) &&
+                                string.IsNullOrEmpty(cboConsignmentPr.SelectedValue);
 
 
             if (!ValidateSearch(isEmptyFilter, "Purchase Order"))
@@ -1015,12 +1026,7 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
                 );
             }
 
-            if (Request.QueryString["cons"] == "1")
-            {
-                query.Where(
-                    query.IsConsignment == true
-                );
-            }
+            ApplyPurchaseRequestConsignmentFilter(query);
 
             var orderBy =
                 AppSession.Parameter.PurchaseRequestOutstandingListOrderBy[0]
@@ -1210,6 +1216,7 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
         {
             SaveValueToCookie();
 
+            grdListPr.CurrentPageIndex = 0;
             grdListPr.Rebind();
         }
 

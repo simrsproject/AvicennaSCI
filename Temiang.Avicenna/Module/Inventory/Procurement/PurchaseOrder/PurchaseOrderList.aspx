@@ -31,6 +31,11 @@
                     <telerik:AjaxUpdatedControl ControlID="grdListPr" LoadingPanelID="fw_ajxLoadingPanel"/>
                 </UpdatedControls>
             </telerik:AjaxSetting>
+            <telerik:AjaxSetting AjaxControlID="btnFilterConsignmentPr">
+                <UpdatedControls>
+                    <telerik:AjaxUpdatedControl ControlID="grdListPr" LoadingPanelID="fw_ajxLoadingPanel"/>
+                </UpdatedControls>
+            </telerik:AjaxSetting>
             <telerik:AjaxSetting AjaxControlID="btnFilterItemGroupPr">
                 <UpdatedControls>
                     <telerik:AjaxUpdatedControl ControlID="grdListPr" LoadingPanelID="fw_ajxLoadingPanel"/>
@@ -247,6 +252,23 @@
                                     </td>
                                     <td width="20px">
                                         <asp:ImageButton ID="btnFilterItemGroupPr" runat="server" ImageUrl="~/Images/Toolbar/search16.png"
+                                            OnClick="btnFilterPR_Click" ToolTip="Search" />
+                                    </td>
+                                    <td></td>
+                                </tr>
+                                <tr id="trConsignmentPr" runat="server">
+                                    <td class="label">Consignment</td>
+                                    <td class="entry">
+                                        <telerik:RadComboBox runat="server" ID="cboConsignmentPr" Width="300px">
+                                            <Items>
+                                                <telerik:RadComboBoxItem Text="" Value="" />
+                                                <telerik:RadComboBoxItem Text="Consignment" Value="1" />
+                                                <telerik:RadComboBoxItem Text="Non Consignment" Value="0" />
+                                            </Items>
+                                        </telerik:RadComboBox>
+                                    </td>
+                                    <td width="20px">
+                                        <asp:ImageButton ID="btnFilterConsignmentPr" runat="server" ImageUrl="~/Images/Toolbar/search16.png"
                                             OnClick="btnFilterPR_Click" ToolTip="Search" />
                                     </td>
                                     <td></td>
