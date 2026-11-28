@@ -17,6 +17,16 @@
                     <telerik:AjaxUpdatedControl ControlID="grdList" LoadingPanelID="fw_ajxLoadingPanel" />
                 </UpdatedControls>
             </telerik:AjaxSetting>
+            <telerik:AjaxSetting AjaxControlID="btnFilterFileName">
+                <UpdatedControls>
+                    <telerik:AjaxUpdatedControl ControlID="grdList" LoadingPanelID="fw_ajxLoadingPanel" />
+                </UpdatedControls>
+            </telerik:AjaxSetting>
+            <telerik:AjaxSetting AjaxControlID="btnFilterStatus">
+                <UpdatedControls>
+                    <telerik:AjaxUpdatedControl ControlID="grdList" LoadingPanelID="fw_ajxLoadingPanel" />
+                </UpdatedControls>
+            </telerik:AjaxSetting>
             <telerik:AjaxSetting AjaxControlID="grdList">
                 <UpdatedControls>
                     <telerik:AjaxUpdatedControl ControlID="grdList" LoadingPanelID="fw_ajxLoadingPanel" />
@@ -42,6 +52,17 @@
                                     OnClick="btnFilter_Click" ToolTip="Search" />
                             </td>
                         </tr>
+                        <tr>
+                            <td class="label">File Name</td>
+                            <td class="entry">
+                                <telerik:RadTextBox ID="txtFileName" runat="server" Width="300px" />
+                            </td>
+                            <td style="text-align: left">
+                                <asp:ImageButton ID="btnFilterFileName" runat="server"
+                                    ImageUrl="~/Images/Toolbar/search16.png"
+                                    OnClick="btnFilter_Click" ToolTip="Search" />
+                            </td>
+                        </tr>
                     </table>
                 </td>
                 <td width="50%" style="vertical-align: top">
@@ -53,6 +74,26 @@
                             </td>
                             <td style="text-align: left">
                                 <asp:ImageButton ID="btnFilterParamedic" runat="server"
+                                    ImageUrl="~/Images/Toolbar/search16.png"
+                                    OnClick="btnFilter_Click" ToolTip="Search" />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="label">Status</td>
+                            <td class="entry">
+                                <telerik:RadComboBox ID="cboStatus" runat="server" Width="300px">
+                                    <Items>
+                                        <telerik:RadComboBoxItem Text="Semua" Value="" />
+                                        <telerik:RadComboBoxItem Text="Belum diproses" Value="Belum diproses" />
+                                        <telerik:RadComboBoxItem Text="Requested" Value="Requested" />
+                                        <telerik:RadComboBoxItem Text="InProgress" Value="InProgress" />
+                                        <telerik:RadComboBoxItem Text="Completed" Value="Completed" />
+                                        <telerik:RadComboBoxItem Text="Failed" Value="Failed" />
+                                    </Items>
+                                </telerik:RadComboBox>
+                            </td>
+                            <td style="text-align: left">
+                                <asp:ImageButton ID="btnFilterStatus" runat="server"
                                     ImageUrl="~/Images/Toolbar/search16.png"
                                     OnClick="btnFilter_Click" ToolTip="Search" />
                             </td>
@@ -82,9 +123,8 @@
                     <ItemTemplate>
                         <asp:LinkButton ID="btnProcess" runat="server" Text="Process Signature"
                             CommandName="process" CommandArgument='<%# Eval("CasemixFileID") %>'
-                            Enabled='<%# Eval("CanProcess") %>'
-                            OnClientClick="return confirm('Proses tanda tangan untuk file ini? Pastikan dokter dan template sudah benar.');"
-                            ToolTip='<%# Convert.ToBoolean(Eval("CanProcess")) ? "" : "Dokter tidak menggunakan tanda tangan elektronik atau request masih berjalan." %>' />
+                            Visible='<%# Eval("CanProcess") %>'
+                            OnClientClick="return confirm('Proses tanda tangan untuk file ini? Pastikan dokter dan template sudah benar.');" />
                         <asp:LinkButton ID="btnStatus" runat="server" Text="Status"
                             CommandName="status" CommandArgument='<%# Eval("RequestID") %>'
                             Visible='<%# !string.IsNullOrEmpty(Convert.ToString(Eval("RequestID"))) %>' />

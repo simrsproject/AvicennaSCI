@@ -61,6 +61,14 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
 
             lblMessage.Text = string.Empty;
 
+            string guardMessage;
+            if (!CanProcessCasemixFile(id, out guardMessage))
+            {
+                lblMessage.Text = TilakaAlertHtml.Error(guardMessage);
+                grdList.Rebind();
+                return;
+            }
+
             var result = ProcessSignature(id);
             if (result.IsSuccess && result.Record != null)
             {
@@ -118,6 +126,46 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             return new TilakaQuickSignRequest().Load(query);
         }
 
+        private static string GetLatestRequestStatus(long casemixFileId)
+        {
+            var query = new TilakaQuickSignRequestQuery();
+            query.Where(query.CasemixFileID == casemixFileId);
+            query.es.Top = 1;
+            query.OrderBy(query.QuickSignRequestID.Descending);
+
+            var request = new TilakaQuickSignRequest();
+            return request.Load(query) ? request.Status : null;
+        }
+
+        private static bool CanProcessCasemixFile(long casemixFileId, out string message)
+        {
+            message = null;
+
+            var casemix = new TilakaCasemixFile();
+            if (!casemix.LoadByPrimaryKey(casemixFileId))
+            {
+                message = "File Casemix tidak ditemukan.";
+                return false;
+            }
+
+            var paramedic = new Paramedic();
+            if (!paramedic.LoadByPrimaryKey(casemix.ParamedicID)
+                || paramedic.IsUsingESignature != true)
+            {
+                message = "Dokter tidak menggunakan tanda tangan elektronik.";
+                return false;
+            }
+
+            var status = GetLatestRequestStatus(casemixFileId);
+            if (!TilakaCasemixFileRules.CanProcess(true, status))
+            {
+                message = "File Casemix sedang diproses atau sudah selesai.";
+                return false;
+            }
+
+            return true;
+        }
+
         private TilakaQuickSignSubmitResult ProcessSignature(long casemixFileId)
         {
             try
@@ -163,6 +211,9 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             if (!string.IsNullOrWhiteSpace(txtRegistrationNo.Text))
                 query.Where(query.RegistrationNo.Like("%" + txtRegistrationNo.Text.Trim() + "%"));
 
+            if (!string.IsNullOrWhiteSpace(txtFileName.Text))
+                query.Where(query.FileName.Like("%" + txtFileName.Text.Trim() + "%"));
+
             var doctorKeyword = txtParamedicID.Text.Trim();
             if (!string.IsNullOrWhiteSpace(doctorKeyword))
             {
@@ -197,17 +248,36 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                     var status = request.Status;
                     row["RequestID"] = request.RequestID;
                     row["RequestStatus"] = status;
-                    row["CanProcess"] = isUsingESignature
-                                        && status == TilakaQuickSignConstant.RequestStatus.Failed;
+                    row["CanProcess"] = TilakaCasemixFileRules.CanProcess(
+                        isUsingESignature, status);
                     row["CanDelete"] = TilakaCasemixFileRules.CanDelete(true);
                 }
                 else
                 {
                     row["RequestID"] = DBNull.Value;
                     row["RequestStatus"] = "Belum diproses";
-                    row["CanProcess"] = isUsingESignature;
+                    row["CanProcess"] = TilakaCasemixFileRules.CanProcess(
+                        isUsingESignature, null);
                     row["CanDelete"] = TilakaCasemixFileRules.CanDelete(false);
                 }
+            }
+
+            var selectedStatus = cboStatus.SelectedValue;
+            if (!string.IsNullOrWhiteSpace(selectedStatus))
+            {
+                var filtered = table.Clone();
+                foreach (DataRow row in table.Rows)
+                {
+                    if (string.Equals(
+                            Convert.ToString(row["RequestStatus"]),
+                            selectedStatus,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        filtered.ImportRow(row);
+                    }
+                }
+
+                table = filtered;
             }
 
             return table;

@@ -17,5 +17,38 @@ namespace Temiang.Avicenna.Tests.Tilaka
         {
             Assert.IsFalse(TilakaCasemixFileRules.CanDelete(true));
         }
+
+        [TestMethod]
+        public void CanProcess_NoRequestAndESignature_ReturnsTrue()
+        {
+            Assert.IsTrue(TilakaCasemixFileRules.CanProcess(true, null));
+            Assert.IsTrue(TilakaCasemixFileRules.CanProcess(true, string.Empty));
+        }
+
+        [TestMethod]
+        public void CanProcess_NoESignature_ReturnsFalse()
+        {
+            Assert.IsFalse(TilakaCasemixFileRules.CanProcess(false, null));
+            Assert.IsFalse(TilakaCasemixFileRules.CanProcess(false,
+                TilakaQuickSignConstant.RequestStatus.Failed));
+        }
+
+        [TestMethod]
+        public void CanProcess_Failed_ReturnsTrue()
+        {
+            Assert.IsTrue(TilakaCasemixFileRules.CanProcess(true,
+                TilakaQuickSignConstant.RequestStatus.Failed));
+        }
+
+        [TestMethod]
+        public void CanProcess_RequestedInProgressCompleted_ReturnsFalse()
+        {
+            Assert.IsFalse(TilakaCasemixFileRules.CanProcess(true,
+                TilakaQuickSignConstant.RequestStatus.Requested));
+            Assert.IsFalse(TilakaCasemixFileRules.CanProcess(true,
+                TilakaQuickSignConstant.RequestStatus.InProgress));
+            Assert.IsFalse(TilakaCasemixFileRules.CanProcess(true,
+                TilakaQuickSignConstant.RequestStatus.Completed));
+        }
     }
 }
