@@ -94,5 +94,15 @@ namespace Temiang.Avicenna.Common.Tilaka
                    || next == TilakaQuickSignConstant.SignerStatus.Unauthorized
                    || next == TilakaQuickSignConstant.SignerStatus.Idle;
         }
+
+        public static bool CanOpenAuth(string status, string authUrl)
+        {
+            if (string.IsNullOrWhiteSpace(authUrl)) return false;
+
+            return string.Equals(status, TilakaQuickSignConstant.SignerStatus.Unauthorized,
+                       System.StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(status, TilakaQuickSignConstant.SignerStatus.Idle,
+                       System.StringComparison.OrdinalIgnoreCase);
+        }
     }
 }

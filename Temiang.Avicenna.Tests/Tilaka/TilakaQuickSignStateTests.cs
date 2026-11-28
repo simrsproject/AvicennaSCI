@@ -79,5 +79,36 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.IsTrue(TilakaQuickSignState.CanApplySignerStatus(
                 TilakaQuickSignConstant.SignerStatus.Process, TilakaQuickSignConstant.SignerStatus.Done));
         }
+
+        [TestMethod]
+        public void CanOpenAuth_UnauthorizedOrIdleWithUrl_ReturnsTrue()
+        {
+            Assert.IsTrue(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Unauthorized, "https://auth"));
+            Assert.IsTrue(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Idle, "https://auth"));
+        }
+
+        [TestMethod]
+        public void CanOpenAuth_ProcessTerminalOrDenied_ReturnsFalse()
+        {
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Process, "https://auth"));
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Done, "https://auth"));
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Failed, "https://auth"));
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Denied, "https://auth"));
+        }
+
+        [TestMethod]
+        public void CanOpenAuth_EmptyUrl_ReturnsFalse()
+        {
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Unauthorized, null));
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Idle, " "));
+        }
     }
 }

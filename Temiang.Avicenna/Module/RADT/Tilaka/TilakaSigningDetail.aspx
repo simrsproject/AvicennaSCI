@@ -35,7 +35,7 @@
                     <ItemTemplate>
                         <asp:HyperLink ID="lnkAuth" runat="server" Text="Buka Auth" Target="_blank"
                             NavigateUrl='<%# Eval("AuthUrl") %>'
-                            Visible='<%# !string.IsNullOrEmpty(Convert.ToString(Eval("AuthUrl"))) %>' />
+                            Visible='<%# CanOpenAuth(Eval("Status"), Eval("AuthUrl")) %>' />
                     </ItemTemplate>
                 </telerik:GridTemplateColumn>
                 <telerik:GridBoundColumn DataField="ErrorMessage" HeaderText="Error" UniqueName="ErrorMessage" />

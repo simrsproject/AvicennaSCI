@@ -44,6 +44,13 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             }
         }
 
+        protected static bool CanOpenAuth(object status, object authUrl)
+        {
+            return TilakaQuickSignState.CanOpenAuth(
+                Convert.ToString(status),
+                Convert.ToString(authUrl));
+        }
+
         private void LoadData()
         {
             var record = new TilakaQuickSignRepository().FindByRequestId(RequestID);
