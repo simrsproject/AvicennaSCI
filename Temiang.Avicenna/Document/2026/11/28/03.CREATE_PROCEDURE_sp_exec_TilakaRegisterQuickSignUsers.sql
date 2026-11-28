@@ -12,7 +12,7 @@ CREATE PROCEDURE dbo.sp_exec_TilakaRegisterQuickSignUsers
     @response    NVARCHAR(MAX) OUTPUT,
     @httpStatus  INT OUTPUT,
     @max         INT = 10,
-    @baseUrl     VARCHAR(500) = 'https://avicenna.example' -- GANTI dengan host Avicenna
+    @baseUrl     VARCHAR(500) = 'https://avi.rsimmanuel.net:8085' -- GANTI dengan host Avicenna
 AS
 BEGIN
     SET NOCOUNT ON;

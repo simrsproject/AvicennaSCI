@@ -242,7 +242,9 @@ namespace Temiang.Avicenna.WebService
 
             var collection = new WebServiceAccessKeyCollection();
             var query = new WebServiceAccessKeyQuery();
-            query.Where(query.AccessKey == accessKey);
+            query.Where(
+                query.ClientCode == "TilakaKey",
+                query.AccessKey == accessKey);
             if (!collection.Load(query)) throw new Exception("AccessKey tidak valid.");
 
             var key = collection[0];
