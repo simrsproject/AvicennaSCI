@@ -384,6 +384,31 @@ sekali lagi dengan `ConvertFrom-Json` sebelum membaca field.
 
 ---
 
+## 9. Job Rekonsiliasi & Registrasi Quick Sign
+
+### 9.1 ReconcileSigning
+
+- [ ] `ReconcileSigning` dengan `max=10` selesai tanpa timeout.
+- [ ] Request gagal dicek tetap memiliki `ErrorMessage` dan `LastUpdateDateTime`.
+- [ ] Request Completed tanpa `TilakaQuickSignSignedFolder` menghasilkan `failed > 0` dan message.
+- [ ] Download gagal menghasilkan `failed > 0` dan message.
+- [ ] Request Completed dengan folder terkonfigurasi menghasilkan `Status=Completed`, `IsActive=0`, dan `SignedFilePath` terisi.
+
+### 9.2 RegisterQuickSignUsers
+
+- [ ] Panggil `POST /WebService/TilakaWS.asmx/RegisterQuickSignUsers` dengan JSON:
+      `{"accessKey":"<key>","max":10}`.
+- [ ] Kandidat hanya dokter dengan `CertificateStatus=3`, `CertificateExpiryDate >= now`,
+      `IsQuickSignUser=0`, `TilakaName` terisi, `Paramedic.IsActive=1`,
+      `Paramedic.IsUsingESignature=1`, dan email terisi.
+- [ ] Dokter dengan sertifikat revoked/expired atau sudah Quick Sign tidak muncul.
+- [ ] Respons sukses berisi `checked`, `registered`, `failed`, `messages`.
+- [ ] Sukses mengisi `IsQuickSignUser=1` dan `QuickSignRegisteredDateTime`.
+- [ ] Error `"already registered"` dari Tilaka dianggap sukses.
+- [ ] Gagal registrasi mengisi `QuickSignLastErrorMessage` dan tidak menghentikan kandidat berikutnya.
+
+---
+
 ## Known limitations / follow-ups
 
 - **UI revoke sudah tersedia** untuk admin/HR pada halaman detail dokter. Pendaftaran ulang tetap
