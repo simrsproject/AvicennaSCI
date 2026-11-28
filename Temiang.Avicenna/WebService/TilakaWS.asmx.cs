@@ -9,7 +9,7 @@ using Temiang.Avicenna.Common.Tilaka;
 namespace Temiang.Avicenna.WebService
 {
     [WebService(Namespace = "http://tempuri.org/",
-        Description = "Rekonsiliasi status pendaftaran Tilaka.")]
+        Description = "Rekonsiliasi status Tilaka dan registrasi Quick Sign.")]
     [WebServiceBinding(ConformsTo = WsiProfiles.BasicProfile1_1)]
     [System.ComponentModel.ToolboxItem(false)]
     [ScriptService]
@@ -161,6 +161,43 @@ namespace Temiang.Avicenna.WebService
             {
                 @checked = result.Checked,
                 changed = result.Changed,
+                failed = result.Failed,
+                messages = result.Messages
+            });
+        }
+
+        [WebMethod]
+        [ScriptMethod(ResponseFormat = ResponseFormat.Json)]
+        public string RegisterQuickSignUsers(string accessKey, int max)
+        {
+            ValidateAccessKey(accessKey);
+
+            if (max <= 0 || max > 50) max = 10;
+
+            var config = new TilakaConfig();
+            var messages = new List<string>();
+
+            if (!config.IsQuickSignConfigured)
+            {
+                messages.Add("Quick Sign belum dikonfigurasi (TilakaLiteBaseUrl kosong).");
+                return JsonConvert.SerializeObject(new
+                {
+                    @checked = 0,
+                    registered = 0,
+                    failed = 1,
+                    messages
+                });
+            }
+
+            var service = TilakaQuickSignServiceFactory.Create(config);
+            var store = new TilakaRegistrationRepository();
+            var result = new TilakaQuickSignRegistrationService(
+                store, service, "TILAKA-REGISTER").Register(max);
+
+            return JsonConvert.SerializeObject(new
+            {
+                @checked = result.Checked,
+                registered = result.Registered,
                 failed = result.Failed,
                 messages = result.Messages
             });
