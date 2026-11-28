@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using Temiang.Avicenna.BusinessObject;
 using Temiang.Dal.Interfaces;
 
 namespace Temiang.Avicenna.Common.Tilaka
 {
-    public class TilakaRegistrationRepository : ITilakaRegistrationRepository
+    public class TilakaRegistrationRepository :
+        ITilakaRegistrationRepository,
+        ITilakaQuickSignRegistrationStore
     {
         public TilakaRegistrationRecord FindByRequestId(string requestId)
         {
@@ -99,6 +102,60 @@ namespace Temiang.Avicenna.Common.Tilaka
             record.QuickSignLastErrorMessage = errorMessage;
             record.LastUpdateByUserID = userID;
             Save(record);
+        }
+
+        public IList<TilakaQuickSignCandidate> FindQuickSignCandidates(int max)
+        {
+            if (max <= 0) max = 10;
+
+            var reg = new TilakaRegistrationQuery("a");
+            var par = new ParamedicQuery("b");
+            var now = DateTime.Now;
+
+            reg.InnerJoin(par).On(reg.RelatedID == par.ParamedicID);
+            reg.Select(
+                reg.RelatedID,
+                reg.TilakaName,
+                par.ParamedicName,
+                par.Email);
+            reg.Where(
+                reg.IsLatest == true,
+                reg.RelatedType == TilakaConstant.RelatedType.Paramedic,
+                reg.IsQuickSignUser == false,
+                reg.CertificateStatus == TilakaConstant.CertificateStatus.Active,
+                reg.TilakaName.IsNotNull(),
+                reg.TilakaName != string.Empty,
+                par.IsActive == true,
+                par.IsUsingESignature == true,
+                par.Email.IsNotNull(),
+                par.Email != string.Empty);
+            reg.Where(reg.Or(
+                reg.CertificateExpiryDate.IsNull(),
+                reg.CertificateExpiryDate >= now));
+            reg.Where(reg.Or(
+                reg.CertificateDataStatus.IsNull(),
+                reg.CertificateDataStatus != TilakaConstant.CertificateDataStatus.Revoke));
+            reg.Where(reg.Or(
+                reg.RevokeStatus.IsNull(),
+                reg.RevokeStatus != TilakaConstant.RevokeStatus.Success));
+
+            reg.es.Top = max;
+            reg.OrderBy(reg.TilakaRegistrationID.Ascending);
+
+            var table = reg.LoadDataTable();
+            var result = new List<TilakaQuickSignCandidate>();
+            foreach (DataRow row in table.Rows)
+            {
+                result.Add(new TilakaQuickSignCandidate
+                {
+                    ParamedicID = Convert.ToString(row["RelatedID"]),
+                    ParamedicName = Convert.ToString(row["ParamedicName"]),
+                    Email = Convert.ToString(row["Email"]),
+                    TilakaName = Convert.ToString(row["TilakaName"])
+                });
+            }
+
+            return result;
         }
 
         private static void DemotePreviousLatest(TilakaRegistrationRecord record)
