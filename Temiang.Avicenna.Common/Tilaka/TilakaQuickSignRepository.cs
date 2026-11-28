@@ -46,7 +46,7 @@ namespace Temiang.Avicenna.Common.Tilaka
             var query = new TilakaQuickSignRequestQuery();
             query.Where(query.IsActive == true);
             query.es.Top = max <= 0 ? 10 : max;
-            query.OrderBy(query.RequestDateTime.Ascending);
+            query.OrderBy(query.LastUpdateDateTime.Ascending, query.RequestDateTime.Ascending);
 
             var collection = new TilakaQuickSignRequestCollection();
             collection.Load(query);
