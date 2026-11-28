@@ -71,6 +71,7 @@
     <a href="#pengetahuan">Pengetahuan</a>
     <a href="#fase1">Fase 1: Registrasi</a>
     <a href="#fase2">Fase 2: Signing</a>
+    <a href="#endpoint">Endpoint TilakaWS</a>
     <a href="#status">Status &amp; Kode</a>
     <a href="#keamanan">Keamanan</a>
     <a href="#troubleshooting">Troubleshooting</a>
@@ -376,6 +377,10 @@ Content-Type: application/json
   ]
 }</code></pre>
   <p>Respons berisi status per email. Error yang mungkin: <em>User does not exist</em>, <em>User is already registered for Quicksign</em>, <em>User does not have active certificate</em>, <em>Interval tidak valid, sertifikat user akan expired pada ...</em>.</p>
+  <div class="note">
+    Onboarding bisa dilakukan satu per satu dari halaman <strong>Quick Sign User</strong>, atau secara batch
+    lewat endpoint job <code>RegisterQuickSignUsers</code> (lihat bagian 5.3).
+  </div>
 
   <h3>4.3 Template tanda tangan</h3>
   <p>Template adalah <strong>PDF terpisah dari dokumen bisnis</strong>. Template didaftarkan sekali per dokter,
@@ -617,10 +622,220 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
   </div>
 </section>
 
-<section id="status">
-  <h2>5. Matriks status dan kode</h2>
+<section id="endpoint">
+  <h2>5. Endpoint TilakaWS untuk Job</h2>
+  <p><code>TilakaWS.asmx</code> menyediakan endpoint batch untuk job terjadwal. Endpoint ini
+  <strong>bukan</strong> API tracking per-request; semua proses berjalan per batch dengan access key.</p>
 
-  <h3>5.1 KYC (<code>data.status</code>)</h3>
+  <div class="note">
+    <strong>Tiga endpoint yang tersedia:</strong>
+    <code>ReconcilePending</code> untuk registrasi/sertifikat dokter,
+    <code>ReconcileSigning</code> untuk status Quick Sign dan download PDF,
+    serta <code>RegisterQuickSignUsers</code> untuk onboarding Quick Sign user.
+  </div>
+
+  <h3>5.0 Akses, batasan, dan format respons</h3>
+  <table>
+    <tr><th>Item</th><th>Aturan</th></tr>
+    <tr><td>Autentikasi</td><td><code>accessKey</code> dari tabel <code>WebServiceAccessKey</code>; wajib ada dan masih berlaku.</td></tr>
+    <tr><td>Access key tidak valid</td><td>Method melempar exception; job menerima fault/HTTP error, bukan JSON hasil batch.</td></tr>
+    <tr><td><code>max</code></td><td>Default <strong>10</strong>; nilai <code>&lt;= 0</code> atau <code>&gt; 50</code> diubah menjadi 10; maksimal efektif 50.</td></tr>
+    <tr><td>Format</td><td><code>POST</code> JSON ke <code>/WebService/TilakaWS.asmx/&lt;Method&gt;</code>.</td></tr>
+    <tr><td>HTTP status</td><td>Batch yang selesai tetap HTTP 200 walaupun ada item gagal; periksa <code>failed</code> dan <code>messages</code>.</td></tr>
+    <tr><td>Pembungkus ASMX</td><td>Respons JSON <code>ScriptService</code> biasanya berbentuk <code>{ "d": "{...json string...}" }</code>; parse <code>d</code> satu kali lagi.</td></tr>
+  </table>
+
+  <pre><code># Contoh panggilan
+POST https://&lt;host&gt;/WebService/TilakaWS.asmx/ReconcilePending
+Content-Type: application/json
+
+{
+  "accessKey": "&lt;access-key&gt;",
+  "max": 20
+}</code></pre>
+
+  <h3>5.1 ReconcilePending</h3>
+  <p><strong>Tujuan:</strong> menyamakan status registrasi KYC dan sertifikat dokter di Avicenna dengan
+  data Tilaka.</p>
+
+  <h4>Input</h4>
+  <table>
+    <tr><th>Parameter</th><th>Keterangan</th></tr>
+    <tr><td><code>accessKey</code></td><td>Access key job.</td></tr>
+    <tr><td><code>max</code></td><td>Jumlah record maksimal yang diperiksa.</td></tr>
+  </table>
+
+  <h4>Data yang diproses</h4>
+  <p><code>FindPending(max)</code> mengambil <code>TilakaRegistration</code> dengan <code>IsLatest = 1</code>
+  dan salah satu kondisi berikut:</p>
+  <ul>
+    <li><code>CertificateStatus</code> null,</li>
+    <li><code>CertificateStatus &lt; 3</code>,</li>
+    <li><code>CertificateExpiryDate &lt;= now + 30 hari</code>,</li>
+    <li><code>CertificateDataStatus = Revoke</code>.</li>
+  </ul>
+  <p>Record diurutkan berdasarkan <code>LastCheckedDateTime</code> paling lama.</p>
+
+  <h4>Alur per record</h4>
+  <ol>
+    <li>Jika <code>RegistrationRequestID</code> terisi, panggil <code>/userregstatus</code>.
+      <ul>
+        <li>Gagal: simpan <code>LastErrorMessage</code>, tambah <code>failed</code>, lanjut record berikutnya.</li>
+        <li>Sukses: update <code>TilakaName</code>, <code>KycStatus</code>, <code>ManualRegistrationStatus</code>, dan <code>KycReasonCode</code>.</li>
+      </ul>
+    </li>
+    <li>Jika <code>TilakaName</code> terisi, panggil <code>/checkcertstatus</code>.
+      <ul>
+        <li>Gagal: tambah <code>failed</code> dan message.</li>
+        <li>Status boleh diterapkan: update <code>CertificateStatus</code>, <code>CertificateDataStatus</code>, serial, tanggal aktif, dan tanggal expired.</li>
+        <li>Status mundur/tidak valid: tidak menimpa status yang lebih maju; tambah <code>failed</code> dan message.</li>
+      </ul>
+    </li>
+    <li>Update <code>LastCheckedDateTime</code>, <code>LastCheckSource = reconcile</code>, dan
+      <code>RegistrationState</code>.</li>
+    <li>Simpan record; tambah <code>changed</code> jika ada perubahan.</li>
+  </ol>
+
+  <h4>Response</h4>
+  <pre><code>{
+  "checked": 10,
+  "changed": 3,
+  "failed": 1,
+  "messages": [
+    "DR001: status sertifikat diabaikan karena tidak lebih maju."
+  ]
+}</code></pre>
+
+  <div class="warn">
+    <strong>Catatan:</strong> jika <code>userregstatus</code> gagal, <code>checkcertstatus</code> untuk record
+    tersebut dilewati. Record revoked tetap ikut dicek karena termasuk filter <code>FindPending</code>.
+  </div>
+
+  <h3>5.2 ReconcileSigning</h3>
+  <p><strong>Tujuan:</strong> mengecek status request Quick Sign, memperbarui status signer, dan mengunduh
+  PDF bertanda tangan jika sudah selesai.</p>
+
+  <h4>Prasyarat</h4>
+  <ul>
+    <li><code>TilakaLiteBaseUrl</code> terisi; jika kosong, endpoint mengembalikan <code>failed = 1</code>.</li>
+    <li><code>TilakaQuickSignSignedFolder</code> terisi dan dapat ditulis oleh AppPool jika PDF ingin disimpan lokal.</li>
+  </ul>
+
+  <h4>Alur per request</h4>
+  <ol>
+    <li>Ambil request aktif dari <code>TilakaQuickSignRepository.FindPending(max)</code>, urut
+      <code>LastUpdateDateTime</code> lalu <code>RequestDateTime</code>.</li>
+    <li>Panggil <code>/api/v1/checksignstatus</code>.
+      <ul>
+        <li>Gagal: simpan <code>ErrorMessage</code>, update <code>LastUpdateDateTime</code>,
+          tambah <code>failed</code>, lanjut request berikutnya.</li>
+        <li>Sukses: update status signer yang boleh berubah, jumlah signature, dan <code>LastCheckedDateTime</code>.</li>
+      </ul>
+    </li>
+    <li>Tentukan state: <code>Completed</code>, <code>Failed</code>, atau <code>InProgress</code>.</li>
+    <li>Jika <code>Completed</code> dan <code>SignedFilePath</code> kosong:
+      <ul>
+        <li>ambil presigned URL dari <code>list_pdf</code>;</li>
+        <li>jika URL tidak ada, folder belum dikonfigurasi, atau download gagal:
+          <code>failed</code> bertambah, message dicatat, status tetap <code>InProgress</code>;</li>
+        <li>jika download sukses: isi <code>SignedFilePath</code>, status <code>Completed</code>,
+          <code>IsActive = false</code>, dan <code>CompletedDateTime</code>.</li>
+      </ul>
+    </li>
+    <li>Jika state <code>Failed</code>: status <code>Failed</code>, <code>IsActive = false</code>.</li>
+    <li>Jika <code>InProgress</code>: status <code>InProgress</code>, <code>IsActive = true</code>.</li>
+    <li>Simpan request dan signer; <code>LastUpdateByUserID = TILAKA-RECONCILE</code>.</li>
+  </ol>
+
+  <h4>Response</h4>
+  <pre><code>{
+  "checked": 10,
+  "changed": 4,
+  "failed": 1,
+  "messages": [
+    "req-123: gagal mengunduh dokumen bertanda tangan: ..."
+  ]
+}</code></pre>
+
+  <div class="warn">
+    <strong>Penting:</strong> request yang gagal dicek tetap di-update agar tidak memblokir request lain.
+    Download bukan endpoint terpisah; download hanya bagian dari <code>ReconcileSigning</code>.
+    Jika <code>TilakaQuickSignSignedFolder</code> kosong, request <code>Completed</code> tidak akan
+    diam-diam dianggap selesai; job akan melaporkan <code>failed</code> dan message.
+  </div>
+
+  <h3>5.3 RegisterQuickSignUsers</h3>
+  <p><strong>Tujuan:</strong> mendaftarkan dokter yang sertifikatnya sudah aktif tetapi belum terdaftar
+  sebagai Quick Sign user.</p>
+
+  <h4>Filter kandidat</h4>
+  <table>
+    <tr><th>Kondisi</th><th>Nilai</th></tr>
+    <tr><td><code>TilakaRegistration.IsLatest</code></td><td><code>1</code></td></tr>
+    <tr><td><code>RelatedType</code></td><td><code>Paramedic</code></td></tr>
+    <tr><td><code>CertificateStatus</code></td><td><code>3</code> / Active</td></tr>
+    <tr><td><code>CertificateExpiryDate</code></td><td>null atau <code>&gt;= now</code></td></tr>
+    <tr><td><code>CertificateDataStatus</code></td><td>bukan <code>Revoke</code></td></tr>
+    <tr><td><code>RevokeStatus</code></td><td>bukan <code>Success</code></td></tr>
+    <tr><td><code>IsQuickSignUser</code></td><td><code>0</code> / false</td></tr>
+    <tr><td><code>TilakaName</code></td><td>tidak kosong</td></tr>
+    <tr><td><code>Paramedic.IsActive</code></td><td><code>1</code></td></tr>
+    <tr><td><code>Paramedic.IsUsingESignature</code></td><td><code>1</code></td></tr>
+    <tr><td><code>Paramedic.Email</code></td><td>tidak kosong</td></tr>
+  </table>
+
+  <h4>Alur per kandidat</h4>
+  <ol>
+    <li>Validasi email dokter.</li>
+    <li>Panggil <code>POST /addquicksignusers</code> dengan satu email.</li>
+    <li>Anggap sukses jika status <code>success</code> atau error mengandung
+      <code>already registered</code>.</li>
+    <li>Sukses: isi <code>IsQuickSignUser = true</code>, <code>QuickSignRegisteredDateTime</code>,
+      dan kosongkan <code>QuickSignLastErrorMessage</code>.</li>
+    <li>Gagal: isi <code>QuickSignLastErrorMessage</code>, tambah <code>failed</code>, dan message.</li>
+    <li>Lanjut ke kandidat berikutnya; satu kegagalan tidak menghentikan batch.</li>
+  </ol>
+
+  <h4>Response</h4>
+  <pre><code>{
+  "checked": 10,
+  "registered": 8,
+  "failed": 2,
+  "messages": [
+    "DR001: invalid email domain"
+  ]
+}</code></pre>
+
+  <div class="note">
+    Endpoint ini hanya mendaftarkan user. Endpoint ini tidak membuat template, tidak mengirim request
+    tanda tangan, dan tidak membuat PDF. <code>LastUpdateByUserID = TILAKA-REGISTER</code>.
+  </div>
+
+  <h3>5.4 Urutan dan jadwal job</h3>
+  <div class="flow">
+    <span class="step">ReconcilePending</span><span class="arrow">→</span>
+    <span class="step">RegisterQuickSignUsers</span><span class="arrow">→</span>
+    <span class="step">ReconcileSigning</span>
+  </div>
+
+  <table>
+    <tr><th>Job</th><th>Interval awal</th><th><code>max</code> awal</th><th>Catatan</th></tr>
+    <tr><td><code>ReconcilePending</code></td><td>10–15 menit</td><td>10–20</td><td>Dua panggilan API Tilaka per record.</td></tr>
+    <tr><td><code>RegisterQuickSignUsers</code></td><td>10–30 menit</td><td>10–20</td><td>Hanya kandidat aktif dan belum terdaftar.</td></tr>
+    <tr><td><code>ReconcileSigning</code></td><td>5–10 menit</td><td>10–20</td><td>Bisa mengunduh PDF; pastikan folder siap.</td></tr>
+  </table>
+
+  <div class="warn">
+    <strong>Job tidak boleh overlap.</strong> Gunakan satu instance scheduler atau distributed lock.
+    Access key disimpan di secret scheduler, bukan di source code. Jika volume tinggi, naikkan
+    <code>max</code> perlahan sambil memantau durasi job dan <code>WebServiceAPILog</code>.
+  </div>
+</section>
+
+<section id="status">
+  <h2>6. Matriks status dan kode</h2>
+
+  <h3>6.1 KYC (<code>data.status</code>)</h3>
   <table>
     <tr><th>Kode</th><th>Arti</th><th>Tindakan</th></tr>
     <tr><td><code>S</code></td><td>Sukses KYC</td><td>Tunggu sertifikat</td></tr>
@@ -630,7 +845,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     <tr><td><code>D</code></td><td>Sedang mengisi formulir</td><td>Lanjutkan webview</td></tr>
   </table>
 
-  <h3>5.2 <code>reason_code</code></h3>
+  <h3>6.2 <code>reason_code</code></h3>
   <table>
     <tr><th>Kode</th><th>Arti</th></tr>
     <tr><td>0</td><td>Sukses KYC</td></tr>
@@ -639,7 +854,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     <tr><td>3</td><td>Register ID kedaluwarsa</td></tr>
   </table>
 
-  <h3>5.3 Sertifikat</h3>
+  <h3>6.3 Sertifikat</h3>
   <table>
     <tr><th>Status</th><th>Arti</th><th>Tindakan</th></tr>
     <tr><td>0</td><td>Tidak ada sertifikat / sudah revoke / expired</td><td>Daftar atau re-enroll</td></tr>
@@ -649,7 +864,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     <tr><td>4</td><td>Ditolak final</td><td>Perbaiki data, daftar ulang</td></tr>
   </table>
 
-  <h3>5.4 Signing per signer</h3>
+  <h3>6.4 Signing per signer</h3>
   <table>
     <tr><th>Status</th><th>Arti</th><th>Tindakan</th></tr>
     <tr><td><code>UNAUTHORIZED</code></td><td>Request berhasil, auth session belum ada</td><td>Buka auth URL</td></tr>
@@ -662,7 +877,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
 </section>
 
 <section id="keamanan">
-  <h2>6. Keamanan dan operasional</h2>
+  <h2>7. Keamanan dan operasional</h2>
   <table>
     <tr><th>Area</th><th>Aturan</th></tr>
     <tr><td>Callback</td><td>Verifikasi <code>x-validation-token</code> dengan raw body; timestamp dalam toleransi; selalu balas 200.</td></tr>
@@ -677,7 +892,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
 </section>
 
 <section id="troubleshooting">
-  <h2>7. Troubleshooting</h2>
+  <h2>8. Troubleshooting</h2>
   <table>
     <tr><th>Gejala</th><th>Penyebab umum</th><th>Solusi</th></tr>
     <tr><td><code>name dan email harus dikirimkan</code></td><td>Channel Company tetapi <code>/generateUUID</code> tanpa parameter</td><td>Pastikan <code>TilakaChannelType=Company</code> dan kirim name+email</td></tr>
@@ -700,7 +915,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
 </section>
 
 <section id="golive">
-  <h2>8. Checklist go-live</h2>
+  <h2>9. Checklist go-live</h2>
   <h3>Fase 1</h3>
   <ul>
     <li>SQL <code>TilakaRegistration</code> + kolom <code>Paramedic.NamaKTP</code> dijalankan; stored procedure diperbarui.</li>
@@ -729,7 +944,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
 </section>
 
 <section id="glosarium">
-  <h2>9. Glosarium</h2>
+  <h2>10. Glosarium</h2>
   <table>
     <tr><th>Istilah</th><th>Arti</th></tr>
     <tr><td>PSrE</td><td>Penyelenggara Sertifikasi Elektronik (Tilaka).</td></tr>
@@ -746,7 +961,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
 </section>
 
 <section id="konfirmasi-tilaka">
-  <h2>10. Checklist konfirmasi ke Tim Tilaka</h2>
+  <h2>11. Checklist konfirmasi ke Tim Tilaka</h2>
   <p>Daftar ini perlu dipastikan sebelum go-live. Item bertanda <span class="pill bad">Blocking</span>
   menghentikan proses bila belum tersedia.</p>
 
@@ -760,7 +975,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     Nomor halaman mengacu pada halaman file PDF, bukan nomor halaman cetak.
   </div>
 
-  <h3>10.1 Channel dan kredensial</h3>
+  <h3>11.1 Channel dan kredensial</h3>
   <table>
     <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Dampak</th><th>Sumber</th></tr>
     <tr><td>Jenis channel</td><td>Personal atau Company</td><td><span class="pill bad">Blocking</span> — menentukan parameter <code>/generateUUID</code></td><td><code>SP</code> hlm. 14–16</td></tr>
@@ -771,7 +986,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     <tr><td>Environment</td><td>Apakah sandbox dan production memakai channel berbeda</td><td>Konfigurasi</td><td><span class="muted">Komersial</span></td></tr>
   </table>
 
-  <h3>10.2 Callback</h3>
+  <h3>11.2 Callback</h3>
   <table>
     <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Sumber</th></tr>
     <tr><td>URL</td><td><code>/TilakaCallback/Registration</code>, <code>/TilakaCallback/CertificateStatus</code>, <code>/TilakaCallback/Signing</code></td><td><code>SP</code> hlm. 10, 34, 44; <code>QS</code> hlm. 28</td></tr>
@@ -784,7 +999,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     <tr><td>Tipe data</td><td><code>status</code> int/string; <code>message</code> string/objek</td><td><code>SP</code> hlm. 34–36, 68–73</td></tr>
   </table>
 
-  <h3>10.3 Registrasi dan aktivasi</h3>
+  <h3>11.3 Registrasi dan aktivasi</h3>
   <table>
     <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Sumber</th></tr>
     <tr><td><code>date_expire</code></td><td>Maksimal 7 hari; format <code>yyyy-MM-dd HH:mm</code>; zona waktu</td><td><code>SP</code> hlm. 19–22</td></tr>
@@ -801,7 +1016,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     <tr><td>Re-enroll</td><td>Kapan diizinkan; status sertifikat yang memblokir</td><td><code>RE</code> hlm. 7–13, 20–24; <code>SP</code> hlm. 74–79</td></tr>
   </table>
 
-  <h3>10.4 Quick Sign (<code>tilaka-lite</code>)</h3>
+  <h3>11.4 Quick Sign (<code>tilaka-lite</code>)</h3>
   <table>
     <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Sumber</th></tr>
     <tr><td>Instalasi</td><td>Siapa install Docker/<code>tilaka-lite</code>; versi image; lisensi; akses VM</td><td><code>QS</code> hlm. 7; <span class="muted">Komersial</span></td></tr>
@@ -822,7 +1037,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     <tr><td>Sandbox</td><td>Tersedia atau harus on-prem; akun/NIK uji</td><td><span class="muted">Komersial</span></td></tr>
   </table>
 
-  <h3>10.5 Legal, privasi, dan operasional</h3>
+  <h3>11.5 Legal, privasi, dan operasional</h3>
   <table>
     <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Sumber</th></tr>
     <tr><td>PKS/DPA</td><td>Peran controller/processor; lokasi data</td><td><span class="muted">Komersial</span></td></tr>
@@ -835,7 +1050,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     <tr><td>Versi API</td><td>Kebijakan perubahan/deprecation</td><td><span class="muted">Komersial</span></td></tr>
   </table>
 
-  <h3>10.6 Asumsi implementasi yang perlu dikonfirmasi</h3>
+  <h3>11.6 Asumsi implementasi yang perlu dikonfirmasi</h3>
   <ol>
     <li><code>POST /auth</code> memakai <code>application/x-www-form-urlencoded</code>. <span class="muted">(<code>SP</code> hlm. 11)</span></li>
     <li><code>checkcertstatus</code> mengembalikan <code>message</code> objek dan <code>status</code> int/string. <span class="muted">(<code>SP</code> hlm. 68–73)</span></li>
@@ -849,7 +1064,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
     <li><code>tilaka-lite</code> memakai channel/secret yang sama dengan cloud. <span class="muted">(<code>QS</code> hlm. 9–10)</span></li>
   </ol>
 
-  <h3>10.7 Prioritas</h3>
+  <h3>11.7 Prioritas</h3>
   <ul>
     <li><span class="pill bad">Blocking Fase 1</span> jenis channel, channel id/secret, mTLS, IP whitelist, URL callback, TnC, path auth, format <code>checkcertstatus</code>.</li>
     <li><span class="pill warn">Blocking Fase 2</span> instalasi <code>tilaka-lite</code>, kredensial Quick Sign, isi template, batas file, posisi TTD, callback signing.</li>
@@ -860,7 +1075,7 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
 </main>
 
 <footer>
-  Dokumen internal Avicenna · Tilaka E-Signature · diperbarui 22 November 2026
+  Dokumen internal Avicenna · Tilaka E-Signature · diperbarui 28 November 2026
 </footer>
 
 </body>
