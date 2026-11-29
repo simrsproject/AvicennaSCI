@@ -7,7 +7,8 @@ namespace Temiang.Avicenna.Common.Tilaka
 {
     public interface ITilakaSignedFileDownloader
     {
-        string Download(string requestId, string fileName, string presignedUrl);
+        string Download(string requestId, string fileName, string presignedUrl,
+            string originalFilePath);
     }
 
     public class TilakaSignedFileDownloader : ITilakaSignedFileDownloader
@@ -17,21 +18,23 @@ namespace Temiang.Avicenna.Common.Tilaka
 
         public TilakaSignedFileDownloader(string rootPath, Service service)
         {
-            if (string.IsNullOrWhiteSpace(rootPath))
-                throw new InvalidOperationException("TilakaQuickSignSignedFolder belum dikonfigurasi.");
-
-            _rootPath = Path.GetFullPath(rootPath);
+            _rootPath = string.IsNullOrWhiteSpace(rootPath)
+                ? null
+                : Path.GetFullPath(rootPath);
             _service = service;
         }
 
-        public string Download(string requestId, string fileName, string presignedUrl)
+        public string Download(string requestId, string fileName, string presignedUrl,
+            string originalFilePath)
         {
             if (string.IsNullOrWhiteSpace(presignedUrl))
                 throw new InvalidOperationException("Presigned URL kosong.");
 
-            var relative = TilakaSignedFileRules.BuildRelativePath(
-                requestId, fileName, DateTime.Now);
-            var fullPath = ResolveFullPath(relative);
+            var fullPath = TilakaSignedFileRules.BuildFullPath(
+                _rootPath, originalFilePath, requestId, fileName, DateTime.Now);
+            if (!string.IsNullOrWhiteSpace(_rootPath))
+                EnsureWithinRoot(fullPath);
+
             Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
 
             try
@@ -45,7 +48,7 @@ namespace Temiang.Avicenna.Common.Tilaka
                 DownloadToFile(refreshed, fullPath);
             }
 
-            return relative;
+            return fullPath;
         }
 
         private static void DownloadToFile(string url, string fullPath)
@@ -65,17 +68,14 @@ namespace Temiang.Avicenna.Common.Tilaka
             }
         }
 
-        private string ResolveFullPath(string relativePath)
+        private void EnsureWithinRoot(string fullPath)
         {
-            var fullPath = Path.GetFullPath(Path.Combine(
-                _rootPath, relativePath.Replace('/', Path.DirectorySeparatorChar)));
-            var rootWithSeparator = _rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            var rootWithSeparator = _rootPath
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 + Path.DirectorySeparatorChar;
 
             if (!fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Path dokumen bertanda tangan tidak valid.");
-
-            return fullPath;
         }
 
     }

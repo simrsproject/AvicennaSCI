@@ -56,7 +56,8 @@ langkah di bawah belum bisa dijalankan.
 - [ ] Kembali ke halaman status; klik **Cek Status**.
 - [ ] Status signer berubah `PROCESS` → `DONE`; request menjadi `Completed`.
 - [ ] Callback `POST /TilakaCallback/Signing` diterima dan idempoten (kirim dua kali tidak mengubah hasil).
-- [ ] PDF hasil tersimpan di `C:\Tilaka\Signed\{RequestID}\` dan dapat diunduh lewat handler.
+- [ ] PDF hasil tersimpan di `{TilakaQuickSignSignedFolder}\{yyyy}\{MM}\{RequestID}\` (path absolut) dan dapat diunduh lewat handler.
+- [ ] Tanpa `TilakaQuickSignSignedFolder`, PDF hasil tersimpan di folder `FilePath` Casemix dan `DownloadPath` berisi path absolut.
 - [ ] Bila presigned URL kedaluwarsa, `GetPresignedUrl` dipakai dan unduhan tetap berhasil.
 
 ## 6. Uji negatif

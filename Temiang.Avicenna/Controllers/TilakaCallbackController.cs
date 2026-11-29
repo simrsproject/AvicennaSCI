@@ -125,12 +125,9 @@ namespace Temiang.Avicenna.Controllers
                     return Content("OK");
                 }
 
-                ITilakaSignedFileDownloader downloader = null;
-                if (!string.IsNullOrWhiteSpace(config.QuickSignSignedFolder))
-                {
-                    downloader = new TilakaSignedFileDownloader(
-                        config.QuickSignSignedFolder, TilakaQuickSignServiceFactory.Create(config));
-                }
+                var downloader = new TilakaSignedFileDownloader(
+                    config.QuickSignSignedFolder,
+                    TilakaQuickSignServiceFactory.Create(config));
 
                 var payload = JsonConvert.DeserializeObject<CallbackSigningRequest>(raw);
                 var processor = new TilakaQuickSignCallbackProcessor(

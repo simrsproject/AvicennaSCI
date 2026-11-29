@@ -545,7 +545,11 @@ Response:
   <ul>
     <li>Gunakan <code>presigned_url</code> dari callback/status. URL berlaku terbatas (default 86400 detik).</li>
     <li>Bila kedaluwarsa: <code>GET {TilakaLiteBaseUrl}/getpresignurl?filename=&lt;filename&gt;</code>.</li>
-    <li>Simpan salinan ke <code>C:\Tilaka\Signed\&lt;request_id&gt;\&lt;filename&gt;</code> dan catat path relatifnya.</li>
+    <li>Jika <code>TilakaQuickSignSignedFolder</code> terisi, simpan salinan ke
+      <code>{folder}\&lt;yyyy&gt;\&lt;MM&gt;\&lt;request_id&gt;\&lt;filename&gt;</code> dan catat path absolutnya di
+      <code>SignedFilePath</code>/<code>DownloadPath</code>.</li>
+    <li>Jika <code>TilakaQuickSignSignedFolder</code> kosong, simpan salinan di folder yang sama dengan
+      <code>FilePath</code> Casemix memakai <code>&lt;filename&gt;</code>, lalu catat path absolutnya.</li>
     <li>Unduh ke user lewat handler ber-<code>ProgramID</code>, bukan URL publik langsung.</li>
   </ul>
 
@@ -718,7 +722,8 @@ Content-Type: application/json
   <h4>Prasyarat</h4>
   <ul>
     <li><code>TilakaLiteBaseUrl</code> terisi; jika kosong, endpoint mengembalikan <code>failed = 1</code>.</li>
-    <li><code>TilakaQuickSignSignedFolder</code> terisi dan dapat ditulis oleh AppPool jika PDF ingin disimpan lokal.</li>
+    <li><code>TilakaQuickSignSignedFolder</code> opsional. Jika kosong, PDF hasil disimpan di folder
+      <code>FilePath</code> Casemix; folder tersebut harus dapat ditulis oleh AppPool.</li>
   </ul>
 
   <h4>Alur per request</h4>
@@ -736,10 +741,10 @@ Content-Type: application/json
     <li>Jika <code>Completed</code> dan <code>SignedFilePath</code> kosong:
       <ul>
         <li>ambil presigned URL dari <code>list_pdf</code>;</li>
-        <li>jika URL tidak ada, folder belum dikonfigurasi, atau download gagal:
+        <li>jika URL tidak ada, <code>FilePath</code> tidak valid, atau download gagal:
           <code>failed</code> bertambah, message dicatat, status tetap <code>InProgress</code>;</li>
-        <li>jika download sukses: isi <code>SignedFilePath</code>, status <code>Completed</code>,
-          <code>IsActive = false</code>, dan <code>CompletedDateTime</code>.</li>
+        <li>jika download sukses: isi <code>SignedFilePath</code> dengan path absolut, status
+          <code>Completed</code>, <code>IsActive = false</code>, dan <code>CompletedDateTime</code>.</li>
       </ul>
     </li>
     <li>Jika state <code>Failed</code>: status <code>Failed</code>, <code>IsActive = false</code>.</li>
@@ -760,8 +765,9 @@ Content-Type: application/json
   <div class="warn">
     <strong>Penting:</strong> request yang gagal dicek tetap di-update agar tidak memblokir request lain.
     Download bukan endpoint terpisah; download hanya bagian dari <code>ReconcileSigning</code>.
-    Jika <code>TilakaQuickSignSignedFolder</code> kosong, request <code>Completed</code> tidak akan
-    diam-diam dianggap selesai; job akan melaporkan <code>failed</code> dan message.
+    Jika <code>TilakaQuickSignSignedFolder</code> kosong, PDF hasil disimpan di folder
+    <code>FilePath</code> Casemix. Job tetap melaporkan <code>failed</code> dan message bila
+    <code>FilePath</code> tidak valid atau penulisan file gagal.
   </div>
 
   <h3>5.3 RegisterQuickSignUsers</h3>

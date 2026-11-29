@@ -182,7 +182,6 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
         private static void TryDownload(TilakaQuickSignRecord record, TilakaConfig config,
             IList<TilakaQuickSignSignerRecord> signers)
         {
-            if (string.IsNullOrWhiteSpace(config.QuickSignSignedFolder)) return;
             if (!string.IsNullOrWhiteSpace(record.SignedFilePath)) return;
 
             string url = null;
@@ -199,9 +198,17 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
 
             try
             {
+                var casemix = record.CasemixFileID.HasValue
+                    ? new TilakaCasemixFileRepository().FindByID(record.CasemixFileID.Value)
+                    : null;
+
                 var downloader = new TilakaSignedFileDownloader(
                     config.QuickSignSignedFolder, TilakaQuickSignServiceFactory.Create(config));
-                record.SignedFilePath = downloader.Download(record.RequestID, record.FileName, url);
+                record.SignedFilePath = downloader.Download(
+                    record.RequestID,
+                    record.FileName,
+                    url,
+                    casemix == null ? null : casemix.FilePath);
 
                 if (record.CasemixFileID.HasValue)
                 {

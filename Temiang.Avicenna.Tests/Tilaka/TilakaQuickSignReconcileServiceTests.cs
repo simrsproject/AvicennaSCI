@@ -85,14 +85,40 @@ namespace Temiang.Avicenna.Tests.Tilaka
 
         private class FakeDownloader : ITilakaSignedFileDownloader
         {
-            public string Result = "2026/11/28/file.pdf";
+            public string Result = @"C:\Tilaka\Signed\2026\11\28\file.pdf";
             public Exception Error;
+            public string OriginalFilePath;
 
-            public string Download(string requestId, string fileName, string presignedUrl)
+            public string Download(string requestId, string fileName, string presignedUrl,
+                string originalFilePath)
             {
+                OriginalFilePath = originalFilePath;
                 if (Error != null) throw Error;
                 return Result;
             }
+        }
+
+        private class FakeCasemixRepository : ITilakaCasemixFileRepository
+        {
+            public TilakaCasemixFileRecord Record;
+
+            public TilakaCasemixFileRecord FindByID(long casemixFileID)
+            {
+                return Record != null && Record.CasemixFileID == casemixFileID ? Record : null;
+            }
+
+            public IList<TilakaCasemixFileRecord> FindAll()
+            {
+                return new List<TilakaCasemixFileRecord> { Record };
+            }
+
+            public void UpdateLink(long casemixFileID, long quickSignRequestID,
+                DateTime processedDateTime) { }
+
+            public void UpdateDownloadPath(long casemixFileID, long quickSignRequestID,
+                string downloadPath) { }
+
+            public void SoftDelete(long casemixFileID, string userID) { }
         }
 
         private static TilakaQuickSignRecord Record(string requestId)
@@ -210,8 +236,7 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.AreEqual(TilakaQuickSignConstant.RequestStatus.InProgress,
                 repository.Records[0].Status);
             Assert.IsTrue(repository.Records[0].IsActive);
-            StringAssert.Contains(repository.Records[0].ErrorMessage,
-                "TilakaQuickSignSignedFolder");
+            StringAssert.Contains(repository.Records[0].ErrorMessage, "Downloader");
             Assert.AreEqual(1, repository.SaveCalls);
         }
 
@@ -247,7 +272,10 @@ namespace Temiang.Avicenna.Tests.Tilaka
             repository.Signers[repository.Records[0].QuickSignRequestID] =
                 new List<TilakaQuickSignSignerRecord> { Signer("DONE") };
             var transport = new FakeTransport { ResponseByBody = _ => DoneJson() };
-            var downloader = new FakeDownloader { Result = "2026/11/28/file.pdf" };
+            var downloader = new FakeDownloader
+            {
+                Result = @"C:\Tilaka\Signed\2026\11\28\file.pdf"
+            };
 
             var result = new TilakaQuickSignReconcileService(
                 repository, CreateService(transport), downloader, "TILAKA-RECONCILE")
@@ -257,9 +285,37 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.AreEqual(TilakaQuickSignConstant.RequestStatus.Completed,
                 repository.Records[0].Status);
             Assert.IsFalse(repository.Records[0].IsActive);
-            Assert.AreEqual("2026/11/28/file.pdf",
+            Assert.AreEqual(@"C:\Tilaka\Signed\2026\11\28\file.pdf",
                 repository.Records[0].SignedFilePath);
             Assert.AreEqual(1, repository.SaveCalls);
+        }
+
+        [TestMethod]
+        public void CompletedWithDownload_PassesCasemixFilePath()
+        {
+            var repository = new FakeRepository();
+            var record = Record("req-1");
+            record.CasemixFileID = 10;
+            repository.Records.Add(record);
+            repository.Signers[record.QuickSignRequestID] =
+                new List<TilakaQuickSignSignerRecord> { Signer("DONE") };
+            var transport = new FakeTransport { ResponseByBody = _ => DoneJson() };
+            var downloader = new FakeDownloader();
+            var casemix = new FakeCasemixRepository
+            {
+                Record = new TilakaCasemixFileRecord
+                {
+                    CasemixFileID = 10,
+                    FilePath =
+                        @"C:\SepDocument\2026\11\B2252\19\1001R0071126V000012\20261119_1001R0071126V000012_ResumeMedisOutpatient.pdf"
+                }
+            };
+
+            new TilakaQuickSignReconcileService(
+                repository, CreateService(transport), downloader, "TILAKA-RECONCILE", casemix)
+                .Reconcile(10);
+
+            Assert.AreEqual(casemix.Record.FilePath, downloader.OriginalFilePath);
         }
 
         [TestMethod]

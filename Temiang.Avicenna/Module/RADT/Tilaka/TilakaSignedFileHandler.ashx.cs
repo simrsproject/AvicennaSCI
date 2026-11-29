@@ -43,15 +43,26 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 return;
             }
 
-            var config = new TilakaConfig();
-            var root = TilakaConfig.ResolveFilePath(config.QuickSignSignedFolder, context.Server.MapPath);
-            if (string.IsNullOrWhiteSpace(root))
+            string fullPath;
+            if (Path.IsPathRooted(record.SignedFilePath))
             {
-                context.Response.StatusCode = 404;
-                return;
+                fullPath = record.SignedFilePath;
+            }
+            else
+            {
+                var config = new TilakaConfig();
+                var root = TilakaConfig.ResolveFilePath(config.QuickSignSignedFolder,
+                    context.Server.MapPath);
+                if (string.IsNullOrWhiteSpace(root))
+                {
+                    context.Response.StatusCode = 404;
+                    return;
+                }
+
+                fullPath = Path.Combine(root,
+                    record.SignedFilePath.Replace('/', Path.DirectorySeparatorChar));
             }
 
-            var fullPath = Path.Combine(root, record.SignedFilePath.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(fullPath))
             {
                 context.Response.StatusCode = 404;

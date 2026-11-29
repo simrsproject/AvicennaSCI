@@ -13,6 +13,30 @@ namespace Temiang.Avicenna.Common.Tilaka
             return string.Format("{0:yyyy}/{0:MM}/{1}/{2}", now, safeRequest, safeFile);
         }
 
+        public static string BuildFullPath(string signedFolder, string originalFilePath,
+            string requestId, string fileName, DateTime now)
+        {
+            if (!string.IsNullOrWhiteSpace(signedFolder))
+            {
+                return Path.GetFullPath(Path.Combine(
+                    signedFolder, BuildRelativePath(requestId, fileName, now)));
+            }
+
+            if (string.IsNullOrWhiteSpace(originalFilePath))
+                throw new InvalidOperationException("FilePath dokumen Casemix kosong.");
+
+            if (!Path.IsPathRooted(originalFilePath))
+                throw new InvalidOperationException(
+                    "FilePath dokumen Casemix harus berupa path absolut.");
+
+            var directory = Path.GetDirectoryName(originalFilePath);
+            if (string.IsNullOrWhiteSpace(directory))
+                throw new InvalidOperationException("Folder FilePath dokumen Casemix tidak valid.");
+
+            var safeFile = SafeName(Path.GetFileName(fileName ?? string.Empty));
+            return Path.GetFullPath(Path.Combine(directory, safeFile));
+        }
+
         public static bool ShouldUpdateDownloadPath(string existingPath,
             long? lastQuickSignRequestID, long quickSignRequestID)
         {

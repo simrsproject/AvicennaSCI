@@ -9,17 +9,20 @@ namespace Temiang.Avicenna.Common.Tilaka
         private readonly Service _service;
         private readonly ITilakaSignedFileDownloader _downloader;
         private readonly string _userId;
+        private readonly ITilakaCasemixFileRepository _casemixRepository;
 
         public TilakaQuickSignReconcileService(
             ITilakaQuickSignRepository repository,
             Service service,
             ITilakaSignedFileDownloader downloader,
-            string userId)
+            string userId,
+            ITilakaCasemixFileRepository casemixRepository = null)
         {
             _repository = repository;
             _service = service;
             _downloader = downloader;
             _userId = userId;
+            _casemixRepository = casemixRepository;
         }
 
         public TilakaQuickSignReconcileResult Reconcile(int max)
@@ -71,17 +74,25 @@ namespace Temiang.Avicenna.Common.Tilaka
                                 record.Status = TilakaQuickSignConstant.RequestStatus.InProgress;
                                 record.IsActive = true;
                                 MarkFailure(record, signers,
-                                    "TilakaQuickSignSignedFolder belum dikonfigurasi.");
+                                    "Downloader dokumen bertanda tangan tidak tersedia.");
                                 result.Failed++;
                                 result.Messages.Add(Truncate(record.RequestID +
-                                    ": TilakaQuickSignSignedFolder belum dikonfigurasi.", 1000));
+                                    ": downloader dokumen bertanda tangan tidak tersedia.", 1000));
                                 continue;
                             }
 
                             try
                             {
+                                var casemix = record.CasemixFileID.HasValue
+                                              && _casemixRepository != null
+                                    ? _casemixRepository.FindByID(record.CasemixFileID.Value)
+                                    : null;
+
                                 record.SignedFilePath = _downloader.Download(
-                                    record.RequestID, record.FileName, url);
+                                    record.RequestID,
+                                    record.FileName,
+                                    url,
+                                    casemix == null ? null : casemix.FilePath);
                             }
                             catch (Exception ex)
                             {

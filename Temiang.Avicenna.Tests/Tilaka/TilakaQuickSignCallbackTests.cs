@@ -41,22 +41,29 @@ namespace Temiang.Avicenna.Tests.Tilaka
         {
             public bool ShouldFail;
             public int Calls;
+            public string OriginalFilePath;
 
-            public string Download(string requestId, string fileName, string presignedUrl)
+            public string Download(string requestId, string fileName, string presignedUrl,
+                string originalFilePath)
             {
                 Calls++;
+                OriginalFilePath = originalFilePath;
                 if (ShouldFail) throw new InvalidOperationException("expired");
-                return "2026/11/" + requestId + "/" + fileName;
+                return @"C:\Tilaka\Signed\2026\11\" + requestId + @"\" + fileName;
             }
         }
 
         private class FakeCasemixRepository : ITilakaCasemixFileRepository
         {
+            public TilakaCasemixFileRecord Record;
             public string DownloadPath;
             public long RequestID;
             public int Calls;
 
-            public TilakaCasemixFileRecord FindByID(long casemixFileID) { return null; }
+            public TilakaCasemixFileRecord FindByID(long casemixFileID)
+            {
+                return Record != null && Record.CasemixFileID == casemixFileID ? Record : null;
+            }
 
             public IList<TilakaCasemixFileRecord> FindAll()
             {
@@ -101,6 +108,19 @@ namespace Temiang.Avicenna.Tests.Tilaka
             };
         }
 
+        private static FakeCasemixRepository Casemix()
+        {
+            return new FakeCasemixRepository
+            {
+                Record = new TilakaCasemixFileRecord
+                {
+                    CasemixFileID = 10,
+                    FilePath =
+                        @"C:\SepDocument\2026\11\B2252\19\1001R0071126V000012\20261119_1001R0071126V000012_ResumeMedisOutpatient.pdf"
+                }
+            };
+        }
+
         private static CallbackSigningRequest DonePayload()
         {
             return new CallbackSigningRequest
@@ -133,7 +153,7 @@ namespace Temiang.Avicenna.Tests.Tilaka
         {
             var repository = Repository();
             var downloader = new FakeDownloader();
-            var casemix = new FakeCasemixRepository();
+            var casemix = Casemix();
             var processor = new TilakaQuickSignCallbackProcessor(repository, downloader, casemix);
 
             var outcome = processor.Process(DonePayload());
@@ -142,9 +162,24 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.AreEqual(1, downloader.Calls);
             Assert.AreEqual(TilakaQuickSignConstant.RequestStatus.Completed, repository.Record.Status);
             Assert.IsFalse(repository.Record.IsActive);
-            Assert.AreEqual("2026/11/req-1/doc.pdf", repository.Record.SignedFilePath);
-            Assert.AreEqual("2026/11/req-1/doc.pdf", casemix.DownloadPath);
+            Assert.AreEqual(@"C:\Tilaka\Signed\2026\11\req-1\doc.pdf",
+                repository.Record.SignedFilePath);
+            Assert.AreEqual(@"C:\Tilaka\Signed\2026\11\req-1\doc.pdf",
+                casemix.DownloadPath);
             Assert.AreEqual(1, casemix.RequestID);
+        }
+
+        [TestMethod]
+        public void Done_PassesCasemixFilePathToDownloader()
+        {
+            var repository = Repository();
+            var downloader = new FakeDownloader();
+            var casemix = Casemix();
+            var processor = new TilakaQuickSignCallbackProcessor(repository, downloader, casemix);
+
+            processor.Process(DonePayload());
+
+            Assert.AreEqual(casemix.Record.FilePath, downloader.OriginalFilePath);
         }
 
         [TestMethod]

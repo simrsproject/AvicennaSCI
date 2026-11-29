@@ -150,12 +150,12 @@ namespace Temiang.Avicenna.WebService
             var service = TilakaQuickSignServiceFactory.Create(config);
             var repository = new TilakaQuickSignRepository();
 
-            ITilakaSignedFileDownloader downloader = null;
-            if (!string.IsNullOrWhiteSpace(config.QuickSignSignedFolder))
-                downloader = new TilakaSignedFileDownloader(config.QuickSignSignedFolder, service);
+            var downloader = new TilakaSignedFileDownloader(
+                config.QuickSignSignedFolder, service);
 
             var result = new TilakaQuickSignReconcileService(
-                repository, service, downloader, "TILAKA-RECONCILE").Reconcile(max);
+                repository, service, downloader, "TILAKA-RECONCILE",
+                new TilakaCasemixFileRepository()).Reconcile(max);
 
             return JsonConvert.SerializeObject(new
             {

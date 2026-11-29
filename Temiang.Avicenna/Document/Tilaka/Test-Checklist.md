@@ -390,9 +390,10 @@ sekali lagi dengan `ConvertFrom-Json` sebelum membaca field.
 
 - [ ] `ReconcileSigning` dengan `max=10` selesai tanpa timeout.
 - [ ] Request gagal dicek tetap memiliki `ErrorMessage` dan `LastUpdateDateTime`.
-- [ ] Request Completed tanpa `TilakaQuickSignSignedFolder` menghasilkan `failed > 0` dan message.
+- [ ] Request Completed tanpa `TilakaQuickSignSignedFolder` menyimpan PDF di folder `FilePath` Casemix, `SignedFilePath` dan `DownloadPath` berisi path absolut, `Status=Completed`, dan `IsActive=0`.
+- [ ] Request Completed dengan `FilePath` relatif/kosong menghasilkan `failed > 0` dan message.
 - [ ] Download gagal menghasilkan `failed > 0` dan message.
-- [ ] Request Completed dengan folder terkonfigurasi menghasilkan `Status=Completed`, `IsActive=0`, dan `SignedFilePath` terisi.
+- [ ] Request Completed dengan folder terkonfigurasi menghasilkan `Status=Completed`, `IsActive=0`, dan `SignedFilePath`/`DownloadPath` berisi path absolut dengan pola `{folder}\{yyyy}\{MM}\{RequestID}\{FileName}`.
 
 ### 9.2 RegisterQuickSignUsers
 

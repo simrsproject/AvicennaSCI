@@ -124,7 +124,15 @@ namespace Temiang.Avicenna.Common.Tilaka
 
             try
             {
-                record.SignedFilePath = _downloader.Download(record.RequestID, record.FileName, presignedUrl);
+                var casemix = record.CasemixFileID.HasValue && _casemixRepository != null
+                    ? _casemixRepository.FindByID(record.CasemixFileID.Value)
+                    : null;
+
+                record.SignedFilePath = _downloader.Download(
+                    record.RequestID,
+                    record.FileName,
+                    presignedUrl,
+                    casemix == null ? null : casemix.FilePath);
 
                 if (record.CasemixFileID.HasValue && _casemixRepository != null)
                 {
