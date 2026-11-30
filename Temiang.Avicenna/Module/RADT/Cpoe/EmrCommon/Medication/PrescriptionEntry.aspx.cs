@@ -1055,6 +1055,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr
             if (entity != null)
             {
                 SetEntityValue(entity, e);
+                ApplyConfiguredPrescriptionFees();
 
                 if (tblTemporaryBill.Visible)
                 {
@@ -1079,6 +1080,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr
                 }
 
                 entity.MarkAsDeleted();
+                ApplyConfiguredPrescriptionFees();
 
                 if (tblTemporaryBill.Visible)
                 {
@@ -1145,6 +1147,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr
         {
             var entity = TransPrescriptionItems.AddNew();
             SetEntityValue(entity, e);
+            ApplyConfiguredPrescriptionFees();
 
             if (tblTemporaryBill.Visible)
             {
@@ -1305,6 +1308,19 @@ namespace Temiang.Avicenna.Module.RADT.Emr
 
         #endregion
 
+        private void ApplyConfiguredPrescriptionFees()
+        {
+            var header = new TransPrescription();
+            var date = DateTime.Today;
+            var isReturn = false;
+            if (!string.IsNullOrEmpty(txtPrescriptionNo.Text) && header.LoadByPrimaryKey(txtPrescriptionNo.Text))
+            {
+                date = header.PrescriptionDate ?? date;
+                isReturn = header.IsPrescriptionReturn ?? false;
+            }
+            GuarantorPrescriptionFeeHelper.ApplyAll(GuarantorID, TransPrescriptionItems, date, isReturn);
+        }
+
         private static string[] GuarantorBPJS
         {
             get
@@ -1440,6 +1456,8 @@ namespace Temiang.Avicenna.Module.RADT.Emr
             using (var trans = new esTransactionScope())
             {
                 tp.Save();
+                GuarantorPrescriptionFeeHelper.ApplyAll(reg.GuarantorID, TransPrescriptionItems,
+                    tp.PrescriptionDate.Value, tp.IsPrescriptionReturn ?? false);
                 TransPrescriptionItems.Save();
                 trans.Complete();
             }
@@ -2126,6 +2144,8 @@ namespace Temiang.Avicenna.Module.RADT.Emr
 
                 #endregion
 
+                GuarantorPrescriptionFeeHelper.ApplyAll(GuarantorID, TransPrescriptionItems,
+                    header.PrescriptionDate.Value, header.IsPrescriptionReturn ?? false);
                 TransPrescriptionItems.Save();
                 trans.Complete();
             }

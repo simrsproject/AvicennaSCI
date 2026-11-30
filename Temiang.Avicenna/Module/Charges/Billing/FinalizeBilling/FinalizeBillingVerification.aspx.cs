@@ -3691,6 +3691,14 @@ namespace Temiang.Avicenna.Module.Charges
 
                                 var recipe = new TransPrescription();
                                 presc.RecipeAmount = (decimal)recipe.RecipeAmount(null, reg.GuarantorID, presc.ItemID, presc.ResultQty ?? 0, presc.ParentNo, presc.ItemQtyInString, presc.IsCompound ?? false);
+                                if (!(hd.IsPrescriptionReturn ?? false))
+                                {
+                                    var feeRule = GuarantorPrescriptionFeeHelper.GetRule(reg.GuarantorID);
+                                    if (feeRule != null && feeRule.Applies(presc.IsCompound ?? false, prescDate))
+                                    {
+                                        GuarantorPrescriptionFeeHelper.Apply(reg.GuarantorID, presc, prescDate);
+                                    }
+                                }
                                 decimal resultQty = presc.ResultQty ?? 0;
                                 decimal recipeAmount = (presc.RecipeAmount ?? 0) + (presc.EmbalaceAmount ?? 0) + (presc.SweetenerAmount ?? 0);
 

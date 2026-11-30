@@ -4334,6 +4334,8 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
 
         private void SaveEntity(TransPrescription entity)
         {
+            GuarantorPrescriptionFeeHelper.ApplyAll(cboGuarantorID.SelectedValue, TransPrescriptionItems,
+                entity.PrescriptionDate ?? txtPrescriptionDate.SelectedDate.Value, entity.IsPrescriptionReturn ?? false);
             using (var trans = new esTransactionScope())
             {
                 //autonumber has been saved on SetEntity
@@ -4907,6 +4909,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                 else
                     prescItem.IsCasemixApproved = true;
             }
+            GuarantorPrescriptionFeeHelper.ApplyAll(reg.GuarantorID, coll, transactionDate, false);
             return coll;
         }
 
@@ -5153,6 +5156,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                         row.ConsumeQty = entity.ConsumeQty;
                     }
                 }
+                ApplyConfiguredPrescriptionFees();
             }
         }
 
@@ -5323,6 +5327,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
             if (entity != null)
                 entity.MarkAsDeleted();
 
+            ApplyConfiguredPrescriptionFees();
             cboServiceUnitID.Enabled = !TransPrescriptionItems.Any() || (IsRealizationMode && AppSession.Parameter.IsEnabledDispensaryOnPrescriptionOrderRealization);
             cboLocationID.Enabled = !TransPrescriptionItems.Any() || (IsRealizationMode && AppSession.Parameter.IsEnabledDispensaryOnPrescriptionOrderRealization);
             if (Request.QueryString["mode"] == "direct")
@@ -5337,6 +5342,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
         {
             var entity = TransPrescriptionItems.AddNew();
             SetEntityValue(entity, e);
+            ApplyConfiguredPrescriptionFees();
 
             e.Canceled = true;
             grdTransPrescriptionItem.Rebind();
@@ -5349,6 +5355,22 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                 cboGuarantorID.Enabled = !TransPrescriptionItems.Any();
                 cboPatientID.Enabled = !TransPrescriptionItems.Any();
             }
+        }
+
+        private void ApplyConfiguredPrescriptionFees()
+        {
+            if (!txtPrescriptionDate.SelectedDate.HasValue) return;
+            GuarantorPrescriptionFeeHelper.ApplyAll(cboGuarantorID.SelectedValue, TransPrescriptionItems,
+                txtPrescriptionDate.SelectedDate.Value, false);
+        }
+
+        internal decimal? PreviewConfiguredCompoundFee(string parentNo, decimal quantity, string embalaceID)
+        {
+            if (!txtPrescriptionDate.SelectedDate.HasValue) return null;
+            var rule = GuarantorPrescriptionFeeHelper.GetRule(cboGuarantorID.SelectedValue);
+            if (rule == null || !rule.Applies(true, txtPrescriptionDate.SelectedDate.Value)) return null;
+            if (!string.IsNullOrEmpty(parentNo) || quantity <= 0) return 0m;
+            return GuarantorPrescriptionFeeHelper.GetMasterAmount(embalaceID) + rule.CompoundAmount;
         }
 
         private TransPrescriptionItem FindTransPrescriptionItem(String sequenceNo)

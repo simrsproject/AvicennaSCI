@@ -17,6 +17,11 @@ namespace Temiang.Avicenna.Module.Finance.Master
     {
         private AppAutoNumberLast _autoNumber;
 
+        private GuarantorEmbalaceRule EmbalaceRuleControl
+        {
+            get { return (GuarantorEmbalaceRule)Helper.FindControlRecursive(this, "ctlEmbalaceRule"); }
+        }
+
         private string GetNewId()
         {
             _autoNumber = Helper.GetNewAutoNumber((new DateTime()).NowAtSqlServer().Date, AppEnum.AutoNumber.GuarantorId);
@@ -342,6 +347,7 @@ namespace Temiang.Avicenna.Module.Finance.Master
         protected override void OnPopulateEntryControl(esEntity entity)
         {
             var guarantor = (Guarantor)entity;
+            EmbalaceRuleControl.LoadRule(guarantor.GuarantorID);
             rblTariffCalculation.SelectedIndex = guarantor.TariffCalculationMethod ?? 0;
             txtGuarantorID.Text = guarantor.GuarantorID;
             txtGuarantorName.Text = guarantor.GuarantorName;
@@ -781,6 +787,7 @@ namespace Temiang.Avicenna.Module.Finance.Master
 
         protected override void OnDataModeChanged(AppEnum.DataMode oldVal, AppEnum.DataMode newVal)
         {
+            EmbalaceRuleControl.SetEditMode(newVal == AppEnum.DataMode.New || newVal == AppEnum.DataMode.Edit);
             txtGuarantorID.ReadOnly = (newVal != AppEnum.DataMode.New) || AppParameter.GetParameterValue(AppParameter.ParameterItem.IsCreateGuarantorIdAutomatic) == "Yes";
 
             RefreshCommandItemGrid(oldVal, newVal);
@@ -935,6 +942,13 @@ namespace Temiang.Avicenna.Module.Finance.Master
 
         protected override void OnMenuSaveNewClick(ValidateArgs args)
         {
+            var feeMessage = EmbalaceRuleControl.ValidationMessage();
+            if (!string.IsNullOrEmpty(feeMessage))
+            {
+                args.MessageText = feeMessage;
+                args.IsCancel = true;
+                return;
+            }
             if (AppSession.Parameter.IsPhysicianFeeCalcBasedOnGuarantorCategory && string.IsNullOrEmpty(cboSRPhysicianFeeType.SelectedValue))
             {
                 args.MessageText = "Physician Fee Type required.";
@@ -953,6 +967,7 @@ namespace Temiang.Avicenna.Module.Finance.Master
             entity.AddNew();
             SetEntityValue(entity);
             SaveEntity(entity, GuarantorItemRules, GuarantorItemTypeRules, GuarantorItemPrescriptionRules, GuarantorItemPrescriptionByTherapyRules, GuarantorServiceUnitRules);
+            EmbalaceRuleControl.LoadRule(entity.GuarantorID);
         }
 
         private void SaveEntity(Guarantor entity, GuarantorItemRuleCollection rule, GuarantorItemTypeRuleCollection typeRule, GuarantorItemPrescriptionRuleCollection prescRule, GuarantorItemPrescriptionByTherapyRuleCollection prescByTherapyRule, GuarantorServiceUnitRuleCollection unitRule)
@@ -963,6 +978,7 @@ namespace Temiang.Avicenna.Module.Finance.Master
 
                 entity.Save();
                 rule.Save();
+                EmbalaceRuleControl.SaveRule(entity.GuarantorID, AppSession.UserLogin.UserID);
                 typeRule.Save();
                 prescRule.Save();
                 prescByTherapyRule.Save();
@@ -1070,6 +1086,13 @@ namespace Temiang.Avicenna.Module.Finance.Master
 
         protected override void OnMenuSaveEditClick(ValidateArgs args)
         {
+            var feeMessage = EmbalaceRuleControl.ValidationMessage();
+            if (!string.IsNullOrEmpty(feeMessage))
+            {
+                args.MessageText = feeMessage;
+                args.IsCancel = true;
+                return;
+            }
             if (AppSession.Parameter.IsPhysicianFeeCalcBasedOnGuarantorCategory && string.IsNullOrEmpty(cboSRPhysicianFeeType.SelectedValue))
             {
                 if (cboSRPhysicianFeeCategory.SelectedValue == "01")
@@ -1092,6 +1115,7 @@ namespace Temiang.Avicenna.Module.Finance.Master
             {
                 SetEntityValue(entity);
                 SaveEntity(entity, GuarantorItemRules, GuarantorItemTypeRules, GuarantorItemPrescriptionRules, GuarantorItemPrescriptionByTherapyRules, GuarantorServiceUnitRules);
+                EmbalaceRuleControl.LoadRule(entity.GuarantorID);
             }
         }
 

@@ -3,6 +3,7 @@
 
 <%@ Register Assembly="Telerik.Web.UI" Namespace="Telerik.Web.UI" TagPrefix="telerik" %>
 <%@ Register Src="~/CustomControl/AddressCtl.ascx" TagName="Address" TagPrefix="uc1" %>
+<%@ Register Src="GuarantorEmbalaceRule.ascx" TagName="EmbalaceRule" TagPrefix="ucFee" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
 
     <script src="../../../../JavaScript/DateFormat.js"></script>
@@ -841,6 +842,7 @@
             <telerik:RadTab runat="server" Text="Item Restrictions" PageViewID="pgItemRestrictions" />
             <telerik:RadTab runat="server" Text="Item Product Group Margin" PageViewID="pgItemGroupMargin" />
             <telerik:RadTab runat="server" Text="Recipe Amount" PageViewID="pgGuarantorRecipeAmount" />
+            <telerik:RadTab runat="server" Text="Embalace" PageViewID="pgGuarantorEmbalace" />
             <telerik:RadTab runat="server" Text="Plafond (Outpatient)" PageViewID="pgPlafond" />
             <telerik:RadTab runat="server" Text="Auto Bill Item" PageViewID="pgAutoBill" />
             <telerik:RadTab runat="server" Text="Document Checklist" PageViewID="pgDocumentChecklist" />
@@ -2352,6 +2354,9 @@
             </table>
         </telerik:RadPageView>
 
+        <telerik:RadPageView runat="server" ID="pgGuarantorEmbalace">
+            <ucFee:EmbalaceRule ID="ctlEmbalaceRule" runat="server" />
+        </telerik:RadPageView>
         <telerik:RadPageView runat="server" ID="pgGuarantorRecipeAmount">
             <table>
                 <tr>

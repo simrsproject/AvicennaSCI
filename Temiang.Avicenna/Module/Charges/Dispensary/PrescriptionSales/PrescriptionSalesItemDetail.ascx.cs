@@ -1919,12 +1919,12 @@ namespace Temiang.Avicenna.Module.Charges
 
         private double getLineAmount()
         {
-            var lineAmt = txtResultQty.Value * txtPrice.Value + txtRecipeAmount.Value + Convert.ToDouble(EmbalaceAmount);
+            var lineAmt = txtResultQty.Value * txtPrice.Value + Convert.ToDouble(RecipeAmount) + Convert.ToDouble(EmbalaceAmount);
             if (!txtDiscountAmount.Value.HasValue) txtDiscountAmount.Value = 0;
             if (txtDiscountPercent.Value > 0)
             {
                 bool IsIncR = (AppSession.Parameter.IsPrescriptionDiscountIncludeR);
-                decimal rPrice = (Convert.ToDecimal(EmbalaceAmount) + Convert.ToDecimal(txtRecipeAmount.Value));
+                decimal rPrice = (Convert.ToDecimal(EmbalaceAmount) + RecipeAmount);
                 decimal _lineAmt = Convert.ToDecimal(txtResultQty.Value * txtPrice.Value) + (IsIncR ? rPrice : 0);
 
                 if (AppSession.Parameter.IsPrescriptionDiscountAfterRounding)
@@ -2140,6 +2140,17 @@ namespace Temiang.Avicenna.Module.Charges
         {
             get
             {
+                if (IsCompound)
+                {
+                    var salesPage = Page as PrescriptionSalesDetail;
+                    if (salesPage != null)
+                    {
+                        var configured = salesPage.PreviewConfiguredCompoundFee(ParentNo, ResultQty, cboEmbalace.SelectedValue);
+                        if (configured.HasValue) return configured.Value;
+                    }
+                }
+                var rule = NonCompoundEmbalaceRule;
+                if (rule != null) return rule.AmountFor(ResultQty);
                 if (string.IsNullOrEmpty(EmbalaceID)) return 0;
                 if (IsCompound && !string.IsNullOrEmpty(ParentNo)) return 0;
                 if (ResultQty == 0) return 0;
@@ -2154,6 +2165,18 @@ namespace Temiang.Avicenna.Module.Charges
             get
             {
                 return chkIsCompound.Checked ? cboEmbalace.Text : string.Empty;
+            }
+        }
+
+        private GuarantorPrescriptionFeeRule NonCompoundEmbalaceRule
+        {
+            get
+            {
+                if (IsCompound) return null;
+                var date = (RadDatePicker)Helper.FindControlRecursive(Page, "txtPrescriptionDate");
+                if (date == null || !date.SelectedDate.HasValue) return null;
+                var rule = GuarantorPrescriptionFeeHelper.GetRule(CboGuarantorId.SelectedValue);
+                return rule != null && rule.Applies(false, date.SelectedDate.Value) ? rule : null;
             }
         }
 
