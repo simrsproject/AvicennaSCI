@@ -70,16 +70,18 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             }
 
             var result = ProcessSignature(id);
-            if (result.IsSuccess && result.Record != null)
-            {
-                Response.Redirect("TilakaSigningDetail.aspx?id=" +
-                                  Server.UrlEncode(result.Record.RequestID));
-                return;
-            }
-
             if (result.IsSuccess)
             {
-                lblMessage.Text = TilakaAlertHtml.Success("Request signature berhasil dibuat.");
+                var requestId = result.Record == null
+                    ? string.Empty
+                    : Convert.ToString(result.Record.RequestID);
+
+                lblMessage.Text = TilakaAlertHtml.Success(
+                    string.IsNullOrWhiteSpace(requestId)
+                        ? "Request signature berhasil dibuat. Gunakan tombol Status untuk melihat detail dan auth."
+                        : "Request signature berhasil dibuat dengan ID : "
+                          + Server.HtmlEncode(requestId)
+                          + ". Gunakan tombol Status untuk melihat detail dan auth.");
             }
             else
             {
