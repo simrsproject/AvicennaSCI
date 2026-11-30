@@ -35,6 +35,12 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             ToolBarMenuBPJSSearch.Visible = false;
         }
 
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+                LoadFromService();
+        }
+
         protected void btnFilter_Click(object sender, System.Web.UI.ImageClickEventArgs e)
         {
             LoadFromService();
@@ -92,11 +98,17 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 grdList.DataSource = table;
                 grdList.DataBind();
 
+                var total = response.Pagination == null
+                    ? table.Rows.Count
+                    : response.Pagination.TotalElements;
+
                 lblMessage.Text = table.Rows.Count == 0
                     ? string.Empty
-                    : TilakaAlertHtml.Info("Total: " + (response.Pagination == null
-                        ? table.Rows.Count
-                        : response.Pagination.TotalElements));
+                    : total > table.Rows.Count
+                        ? TilakaAlertHtml.Info(
+                            "Menampilkan " + table.Rows.Count + " dari " + total +
+                            " data. Gunakan filter Email/Status untuk mempersempit.")
+                        : TilakaAlertHtml.Info("Total: " + total + " data.");
             }
             catch (Exception ex)
             {
