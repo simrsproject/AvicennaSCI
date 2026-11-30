@@ -9,7 +9,7 @@
     <table class="layout">
         <tr><td class="label">Request ID</td><td><asp:Label ID="lblRequestID" runat="server" /></td><td width="20"></td><td></td></tr>
         <tr><td class="label">Casemix ID</td><td><asp:Label ID="lblCasemixFileID" runat="server" /></td><td width="20"></td><td></td></tr>
-        <tr><td class="label">File</td><td>
+        <tr><td class="label">File Dokumen Sumber</td><td>
             <asp:Label ID="lblFileName" runat="server" />
             <asp:HyperLink ID="lnkCasemix" runat="server" Text="[pratinjau]" Target="_blank" />
         </td><td width="20"></td><td></td></tr>
