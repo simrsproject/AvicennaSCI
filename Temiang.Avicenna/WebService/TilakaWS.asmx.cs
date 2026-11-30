@@ -104,6 +104,13 @@ namespace Temiang.Avicenna.WebService
                             failed++;
                             messages.Add(Truncate(record.RelatedID + ": " + message, 1000));
                         }
+                        else if (isReEnroll
+                                 && TilakaReEnrollRules.IsStaleCertificateStatus(
+                                     record, certificate.Status))
+                        {
+                            // Status sertifikat lama dari siklus re-enroll sebelumnya.
+                            // Jangan dianggap gagal dan jangan menimpa status re-enroll yang baru.
+                        }
                         else if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate.Status))
                         {
                             if (record.CertificateStatus != certificate.Status) changed = true;

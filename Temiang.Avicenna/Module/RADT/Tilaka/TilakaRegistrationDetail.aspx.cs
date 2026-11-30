@@ -710,7 +710,12 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 }
 
                 statusUnchanged = record.CertificateStatus == certificate.Status;
-                if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate.Status))
+                if (isReEnroll
+                    && TilakaReEnrollRules.IsStaleCertificateStatus(record, certificate.Status))
+                {
+                    // Status sertifikat lama dari siklus re-enroll sebelumnya.
+                }
+                else if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate.Status))
                 {
                     record.ApplyCertificateStatus(certificate);
                 }
