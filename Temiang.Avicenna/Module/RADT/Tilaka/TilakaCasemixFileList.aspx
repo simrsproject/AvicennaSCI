@@ -128,6 +128,11 @@
                         <asp:LinkButton ID="btnStatus" runat="server" Text="Status"
                             CommandName="status" CommandArgument='<%# Eval("RequestID") %>'
                             Visible='<%# !string.IsNullOrEmpty(Convert.ToString(Eval("RequestID"))) %>' />
+                        <asp:HyperLink ID="lnkDownload" runat="server" Text="Unduh PDF"
+                            Target="_blank"
+                            NavigateUrl='<%# GetSignedFileUrl(Eval("RequestID")) %>'
+                            Visible='<%# HasSignedFile(Eval("DownloadPath"), Eval("RequestID")) %>'
+                            Style="margin-left: 12px;" />
                         <asp:ImageButton ID="btnDelete" runat="server"
                             ImageUrl="~/Images/Toolbar/delete16.png"
                             CommandName="delete"

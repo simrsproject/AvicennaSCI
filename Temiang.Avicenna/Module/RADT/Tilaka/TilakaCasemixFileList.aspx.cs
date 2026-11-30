@@ -166,6 +166,20 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             return true;
         }
 
+        protected static bool HasSignedFile(object downloadPath, object requestId)
+        {
+            return !string.IsNullOrWhiteSpace(Convert.ToString(downloadPath))
+                   && !string.IsNullOrWhiteSpace(Convert.ToString(requestId));
+        }
+
+        protected static string GetSignedFileUrl(object requestId)
+        {
+            var id = Convert.ToString(requestId);
+            return string.IsNullOrWhiteSpace(id)
+                ? string.Empty
+                : "TilakaSignedFileHandler.ashx?id=" + Uri.EscapeDataString(id);
+        }
+
         private TilakaQuickSignSubmitResult ProcessSignature(long casemixFileId)
         {
             try

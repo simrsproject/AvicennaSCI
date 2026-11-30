@@ -22,8 +22,12 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 return;
             }
 
-            var access = new UserAccess(AppSession.UserLogin.UserID, AppConstant.Program.TilakaSigning);
-            if (!access.IsExist)
+            var signingAccess = new UserAccess(
+                AppSession.UserLogin.UserID, AppConstant.Program.TilakaSigning);
+            var casemixAccess = new UserAccess(
+                AppSession.UserLogin.UserID, AppConstant.Program.TilakaCasemixFile);
+
+            if (!signingAccess.IsExist && !casemixAccess.IsExist)
             {
                 context.Response.StatusCode = 403;
                 return;
