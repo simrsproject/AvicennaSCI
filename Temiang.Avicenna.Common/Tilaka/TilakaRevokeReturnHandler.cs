@@ -108,7 +108,8 @@ namespace Temiang.Avicenna.Common.Tilaka
         {
             var normalized = (status ?? string.Empty).Trim();
             return string.Equals(normalized, "Sukses", StringComparison.OrdinalIgnoreCase)
-                   || string.Equals(normalized, "Success", StringComparison.OrdinalIgnoreCase);
+                   || string.Equals(normalized, "Success", StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(normalized, "Berhasil", StringComparison.OrdinalIgnoreCase);
         }
 
         private static TilakaWebviewReturnResult Fail(string message)

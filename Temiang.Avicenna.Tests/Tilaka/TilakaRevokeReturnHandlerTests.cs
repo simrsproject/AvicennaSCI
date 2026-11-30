@@ -231,6 +231,24 @@ namespace Temiang.Avicenna.Tests.Tilaka
         }
 
         [TestMethod]
+        public void StatusBerhasil_IsSuccess()
+        {
+            var repository = new FakeRepository { Record = Record() };
+            var handler = new TilakaRevokeReturnHandler(
+                repository, CreateService(new FakeTransport()));
+
+            var result = handler.Process("uuid-1", "rev-1", "Berhasil");
+
+            Assert.IsTrue(result.IsSuccess);
+            Assert.AreEqual(TilakaConstant.RevokeStatus.Success,
+                repository.Record.RevokeStatus);
+            Assert.AreEqual(TilakaConstant.CertificateDataStatus.Revoke,
+                repository.Record.CertificateDataStatus);
+            Assert.AreEqual(TilakaRegistrationState.Dicabut,
+                repository.Record.RegistrationState);
+        }
+
+        [TestMethod]
         public void NeverRequested_DoesNotRevoke()
         {
             var repository = new FakeRepository { Record = Record() };
