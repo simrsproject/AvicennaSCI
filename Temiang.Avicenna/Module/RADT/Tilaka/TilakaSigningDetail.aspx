@@ -29,8 +29,8 @@
                 <telerik:GridBoundColumn DataField="UserIdentifier" HeaderText="Tilaka Name" UniqueName="UserIdentifier" />
                 <telerik:GridBoundColumn DataField="Email" HeaderText="Email" UniqueName="Email" />
                 <telerik:GridBoundColumn DataField="Status" HeaderText="Status" UniqueName="Status" />
-                <telerik:GridBoundColumn DataField="NumSignatures" HeaderText="Signatures" UniqueName="NumSignatures" />
-                <telerik:GridBoundColumn DataField="NumSignaturesDone" HeaderText="Done" UniqueName="NumSignaturesDone" />
+                <telerik:GridBoundColumn DataField="NumSignatures" HeaderText="Qty Signatures" UniqueName="NumSignatures" />
+                <telerik:GridBoundColumn DataField="NumSignaturesDone" HeaderText="Qty Done" UniqueName="NumSignaturesDone" />
                 <telerik:GridTemplateColumn HeaderText="Auth" UniqueName="Auth">
                     <ItemTemplate>
                         <asp:HyperLink ID="lnkAuth" runat="server" Text="Buka Auth" Target="_blank"
