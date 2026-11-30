@@ -82,6 +82,12 @@ namespace Temiang.Avicenna.Common.Tilaka
         {
             if (certificate == null) return;
 
+            if (IsStaleReEnrollRevocation(certificate))
+            {
+                ClearStaleReEnrollRevocation();
+                return;
+            }
+
             CertificateStatus = certificate.Status;
             CertificateStatusInfo = certificate.Message == null ? null : certificate.Message.Info;
 
@@ -126,6 +132,45 @@ namespace Temiang.Avicenna.Common.Tilaka
                 int reasonCode;
                 if (int.TryParse(data.ReasonCode, out reasonCode)) KycReasonCode = reasonCode;
             }
+        }
+
+        public void ClearStaleReEnrollRevocation()
+        {
+            if (!string.Equals(RequestType, TilakaConstant.RequestType.ReEnroll,
+                    StringComparison.OrdinalIgnoreCase))
+                return;
+
+            if (string.Equals(RevokeStatus, TilakaConstant.RevokeStatus.Success,
+                    StringComparison.OrdinalIgnoreCase))
+                return;
+
+            if (!string.Equals(CertificateDataStatus,
+                    TilakaConstant.CertificateDataStatus.Revoke,
+                    StringComparison.OrdinalIgnoreCase))
+                return;
+
+            CertificateDataStatus = null;
+            CertificateSerialNumber = null;
+            CertificateStartDate = null;
+            CertificateExpiryDate = null;
+        }
+
+        private bool IsStaleReEnrollRevocation(CheckCertStatusResponse certificate)
+        {
+            if (!string.Equals(RequestType, TilakaConstant.RequestType.ReEnroll,
+                    StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (string.Equals(RevokeStatus, TilakaConstant.RevokeStatus.Success,
+                    StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (certificate.Data == null || certificate.Data.Length == 0)
+                return false;
+
+            return string.Equals(certificate.Data[0].Status,
+                TilakaConstant.CertificateDataStatus.Revoke,
+                StringComparison.OrdinalIgnoreCase);
         }
 
         private static DateTime? ParseDate(string value)

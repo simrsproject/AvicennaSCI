@@ -70,12 +70,27 @@ namespace Temiang.Avicenna.Common.Tilaka
 
         private static bool IsRevoked(TilakaRegistrationRecord record)
         {
+            var isReEnroll = string.Equals(record.RequestType,
+                TilakaConstant.RequestType.ReEnroll,
+                System.StringComparison.OrdinalIgnoreCase);
+
+            var hasNewRevoke = string.Equals(record.RevokeStatus,
+                TilakaConstant.RevokeStatus.Success,
+                System.StringComparison.OrdinalIgnoreCase);
+
+            // Revoke lama dari sertifikat sebelumnya tidak boleh mengubah
+            // status re-enroll menjadi Dicabut.
+            if (isReEnroll
+                && !hasNewRevoke
+                && string.Equals(record.CertificateDataStatus,
+                    TilakaConstant.CertificateDataStatus.Revoke,
+                    System.StringComparison.OrdinalIgnoreCase))
+                return false;
+
             return string.Equals(record.CertificateDataStatus,
                        TilakaConstant.CertificateDataStatus.Revoke,
                        System.StringComparison.OrdinalIgnoreCase)
-                   || string.Equals(record.RevokeStatus,
-                       TilakaConstant.RevokeStatus.Success,
-                       System.StringComparison.OrdinalIgnoreCase);
+                   || hasNewRevoke;
         }
     }
 }

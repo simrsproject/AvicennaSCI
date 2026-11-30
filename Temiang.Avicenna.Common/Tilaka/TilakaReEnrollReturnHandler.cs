@@ -30,6 +30,7 @@ namespace Temiang.Avicenna.Common.Tilaka
                     return Fail(message);
 
                 record.ApplyUserReEnrollStatus(response.Data);
+                record.ClearStaleReEnrollRevocation();
                 record.LastCheckedDateTime = DateTime.Now;
                 record.LastCheckSource = TilakaConstant.LogSource.Manual;
                 record.RegistrationState = TilakaRegistrationState.Evaluate(record, DateTime.Now);

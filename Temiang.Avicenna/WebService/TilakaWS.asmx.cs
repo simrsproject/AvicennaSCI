@@ -40,27 +40,57 @@ namespace Temiang.Avicenna.WebService
                     var failedThisRecord = false;
                     var certificateRejected = false;
 
+                    var isReEnroll = string.Equals(record.RequestType,
+                        TilakaConstant.RequestType.ReEnroll,
+                        StringComparison.OrdinalIgnoreCase);
+
                     if (!string.IsNullOrWhiteSpace(record.RegistrationRequestID))
                     {
-                        var registration = service.GetUserRegistrationStatus(record.RegistrationRequestID);
                         string message;
-                        if (!service.IsOk(registration, out message))
-                        {
-                            record.LastErrorMessage = message;
-                            try
-                            {
-                                StampAndSave(repository, record);
-                            }
-                            catch
-                            {
-                                // Kegagalan menyimpan tidak boleh menghentikan proses batch.
-                            }
-                            failed++;
-                            messages.Add(Truncate(record.RelatedID + ": " + message, 1000));
-                            continue;
-                        }
 
-                        if (ApplyUserRegistrationStatus(record, registration.Data)) changed = true;
+                        if (isReEnroll)
+                        {
+                            var reEnroll = service.GetUserReEnrollStatus(record.RegistrationRequestID);
+                            if (!service.IsOk(reEnroll, out message))
+                            {
+                                record.LastErrorMessage = message;
+                                try
+                                {
+                                    StampAndSave(repository, record);
+                                }
+                                catch
+                                {
+                                    // Kegagalan menyimpan tidak boleh menghentikan proses batch.
+                                }
+                                failed++;
+                                messages.Add(Truncate(record.RelatedID + ": " + message, 1000));
+                                continue;
+                            }
+
+                            if (ApplyUserReEnrollStatus(record, reEnroll.Data)) changed = true;
+                            record.ClearStaleReEnrollRevocation();
+                        }
+                        else
+                        {
+                            var registration = service.GetUserRegistrationStatus(record.RegistrationRequestID);
+                            if (!service.IsOk(registration, out message))
+                            {
+                                record.LastErrorMessage = message;
+                                try
+                                {
+                                    StampAndSave(repository, record);
+                                }
+                                catch
+                                {
+                                    // Kegagalan menyimpan tidak boleh menghentikan proses batch.
+                                }
+                                failed++;
+                                messages.Add(Truncate(record.RelatedID + ": " + message, 1000));
+                                continue;
+                            }
+
+                            if (ApplyUserRegistrationStatus(record, registration.Data)) changed = true;
+                        }
                     }
 
                     if (!string.IsNullOrWhiteSpace(record.TilakaName))
@@ -94,6 +124,8 @@ namespace Temiang.Avicenna.WebService
                         record.LastErrorMessage = "Status sertifikat dari Tilaka diabaikan karena tidak lebih maju.";
                     else if (!failedThisRecord)
                         record.LastErrorMessage = null;
+
+                    record.ClearStaleReEnrollRevocation();
 
                     var previousState = record.RegistrationState;
                     record.LastCheckedDateTime = DateTime.Now;
@@ -218,6 +250,22 @@ namespace Temiang.Avicenna.WebService
                    || !string.Equals(previousKyc, record.KycStatus, StringComparison.Ordinal)
                    || !string.Equals(previousManual, record.ManualRegistrationStatus, StringComparison.Ordinal)
                    || previousReason != record.KycReasonCode;
+        }
+
+        private static bool ApplyUserReEnrollStatus(TilakaRegistrationRecord record,
+            TilakaUserReEnrollData data)
+        {
+            if (data == null) return false;
+
+            var previousKyc = record.KycStatus;
+            var previousReason = record.KycReasonCode;
+            var previousError = record.LastErrorMessage;
+
+            record.ApplyUserReEnrollStatus(data);
+
+            return !string.Equals(previousKyc, record.KycStatus, StringComparison.Ordinal)
+                   || previousReason != record.KycReasonCode
+                   || !string.Equals(previousError, record.LastErrorMessage, StringComparison.Ordinal);
         }
 
         private static void StampAndSave(TilakaRegistrationRepository repository, TilakaRegistrationRecord record)

@@ -41,6 +41,7 @@ namespace Temiang.Avicenna.Common.Tilaka
                     record.ApplyCertificateStatus(certificate);
                 }
 
+                record.ClearStaleReEnrollRevocation();
                 record.LastErrorMessage = null;
                 record.LastCheckedDateTime = DateTime.Now;
                 record.LastCheckSource = TilakaConstant.LogSource.Manual;

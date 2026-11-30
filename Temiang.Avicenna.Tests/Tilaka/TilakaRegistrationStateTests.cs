@@ -230,5 +230,62 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.AreEqual(TilakaRegistrationState.Dicabut,
                 TilakaRegistrationState.Evaluate(record, DateTime.Now));
         }
+
+        [TestMethod]
+        public void ReEnroll_StaleRevoke_IsMenungguVerifikasi()
+        {
+            var record = Record();
+            record.RequestType = TilakaConstant.RequestType.ReEnroll;
+            record.KycStatus = TilakaConstant.KycStatus.Success;
+            record.CertificateStatus = TilakaConstant.CertificateStatus.InVerification;
+            record.CertificateDataStatus = TilakaConstant.CertificateDataStatus.Revoke;
+            record.RevokeStatus = null;
+
+            Assert.AreEqual(TilakaRegistrationState.MenungguVerifikasi,
+                TilakaRegistrationState.Evaluate(record, DateTime.Now));
+        }
+
+        [TestMethod]
+        public void ReEnroll_NewRevoke_IsDicabut()
+        {
+            var record = Record();
+            record.RequestType = TilakaConstant.RequestType.ReEnroll;
+            record.KycStatus = TilakaConstant.KycStatus.Success;
+            record.CertificateStatus = TilakaConstant.CertificateStatus.Active;
+            record.CertificateDataStatus = TilakaConstant.CertificateDataStatus.Revoke;
+            record.RevokeStatus = TilakaConstant.RevokeStatus.Success;
+
+            Assert.AreEqual(TilakaRegistrationState.Dicabut,
+                TilakaRegistrationState.Evaluate(record, DateTime.Now));
+        }
+
+        [TestMethod]
+        public void ApplyCertificateStatus_ReEnrollStaleRevoke_DoesNotSetRevoke()
+        {
+            var record = Record();
+            record.RequestType = TilakaConstant.RequestType.ReEnroll;
+            record.KycStatus = TilakaConstant.KycStatus.Success;
+            record.CertificateStatus = TilakaConstant.CertificateStatus.InVerification;
+
+            record.ApplyCertificateStatus(new CheckCertStatusResponse
+            {
+                Success = true,
+                Status = TilakaConstant.CertificateStatus.None,
+                Data = new[]
+                {
+                    new TilakaCertificate
+                    {
+                        Status = TilakaConstant.CertificateDataStatus.Revoke,
+                        SerialNumber = "OLD-SERIAL"
+                    }
+                }
+            });
+
+            Assert.IsNull(record.CertificateDataStatus);
+            Assert.AreEqual(TilakaConstant.CertificateStatus.InVerification,
+                record.CertificateStatus);
+            Assert.AreEqual(TilakaRegistrationState.MenungguVerifikasi,
+                TilakaRegistrationState.Evaluate(record, DateTime.Now));
+        }
     }
 }

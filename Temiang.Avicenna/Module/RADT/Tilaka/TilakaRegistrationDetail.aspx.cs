@@ -658,6 +658,7 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                     }
 
                     record.ApplyUserReEnrollStatus(reEnroll.Data);
+                    record.ClearStaleReEnrollRevocation();
 
                     record.LastCheckedDateTime = DateTime.Now;
                     record.LastCheckSource = TilakaConstant.LogSource.Manual;
