@@ -107,6 +107,15 @@ namespace Temiang.Avicenna.Common.Tilaka
                             }
                         }
 
+                        if (record.CasemixFileID.HasValue && _casemixRepository != null
+                            && !string.IsNullOrWhiteSpace(record.SignedFilePath))
+                        {
+                            _casemixRepository.UpdateDownloadPath(
+                                record.CasemixFileID.Value,
+                                record.QuickSignRequestID,
+                                record.SignedFilePath);
+                        }
+
                         record.Status = TilakaQuickSignConstant.RequestStatus.Completed;
                         record.IsActive = false;
                         record.CompletedDateTime = DateTime.Now;
