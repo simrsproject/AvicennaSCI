@@ -924,7 +924,7 @@ namespace Temiang.Avicenna.Module.Charges
                             DateTime.Now,
                             entity.ServiceUnitID,
                             entity.ParamedicID,
-                            entity.RegistrationNo,
+                            txtReferNo.Text,
                             entity.PatientID
                         );
 
@@ -934,6 +934,18 @@ namespace Temiang.Avicenna.Module.Charges
                             "Gagal membuat VisitQueue untuk registrasi referral: "
                             + entity.RegistrationNo
                         );
+                    }
+
+                    // =========================================
+                    // UPDATE STATUS ANTREAN SUMBER
+                    // WAITING -> FINISHED
+                    // =========================================
+                    if (sourceQueue.Status == "WAITING")
+                    {
+                        sourceQueue.Status = "FINISHED";
+
+                        // Simpan perubahan melalui collection
+                        sourceQueues.Save();
                     }
                 }
 
