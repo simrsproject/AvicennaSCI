@@ -75,20 +75,43 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 try
                 {
                     var certificateRejected = false;
+                    var isReEnroll = string.Equals(record.RequestType,
+                        TilakaConstant.RequestType.ReEnroll,
+                        StringComparison.OrdinalIgnoreCase);
 
                     if (!string.IsNullOrWhiteSpace(record.RegistrationRequestID))
                     {
-                        var registration = service.GetUserRegistrationStatus(record.RegistrationRequestID);
                         string message;
-                        if (!service.IsOk(registration, out message))
+
+                        if (isReEnroll)
                         {
-                            // Tetap stempel waktu agar record gagal tidak terus berada di urutan teratas.
-                            record.LastErrorMessage = message;
-                            SaveProgress(repository, record);
-                            failed++;
-                            continue;
+                            var reEnroll = service.GetUserReEnrollStatus(record.RegistrationRequestID);
+                            if (!service.IsOk(reEnroll, out message))
+                            {
+                                // Tetap stempel waktu agar record gagal tidak terus berada di urutan teratas.
+                                record.LastErrorMessage = message;
+                                SaveProgress(repository, record);
+                                failed++;
+                                continue;
+                            }
+
+                            record.ApplyUserReEnrollStatus(reEnroll.Data);
+                            record.ClearStaleReEnrollRevocation();
                         }
-                        record.ApplyUserRegistrationStatus(registration.Data);
+                        else
+                        {
+                            var registration = service.GetUserRegistrationStatus(record.RegistrationRequestID);
+                            if (!service.IsOk(registration, out message))
+                            {
+                                // Tetap stempel waktu agar record gagal tidak terus berada di urutan teratas.
+                                record.LastErrorMessage = message;
+                                SaveProgress(repository, record);
+                                failed++;
+                                continue;
+                            }
+
+                            record.ApplyUserRegistrationStatus(registration.Data);
+                        }
                     }
 
                     if (!string.IsNullOrWhiteSpace(record.TilakaName))
@@ -104,10 +127,21 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                             continue;
                         }
 
-                        if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate.Status))
+                        if (isReEnroll
+                            && TilakaReEnrollRules.IsStaleCertificateStatus(
+                                record, certificate.Status))
+                        {
+                            // Status sertifikat lama dari siklus re-enroll sebelumnya.
+                        }
+                        else if (TilakaCertificateStatusRules.CanApply(
+                                     record.CertificateStatus, certificate.Status))
+                        {
                             record.ApplyCertificateStatus(certificate);
+                        }
                         else
+                        {
                             certificateRejected = true;
+                        }
                     }
 
                     record.LastErrorMessage = certificateRejected
