@@ -1,5 +1,6 @@
 using System;
 using System.Data;
+using System.Web.UI;
 using Telerik.Web.UI;
 using Temiang.Avicenna.Common;
 using Temiang.Avicenna.Common.Tilaka;
@@ -37,6 +38,19 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
         protected void btnFilter_Click(object sender, System.Web.UI.ImageClickEventArgs e)
         {
             LoadFromService();
+        }
+
+        protected override void RaisePostBackEvent(
+            IPostBackEventHandler source, string eventArgument)
+        {
+            if (source == grdList
+                && string.Equals(eventArgument, "refresh", StringComparison.OrdinalIgnoreCase))
+            {
+                LoadFromService();
+                return;
+            }
+
+            base.RaisePostBackEvent(source, eventArgument);
         }
 
         protected void grdList_NeedDataSource(object source, GridNeedDataSourceEventArgs e)
