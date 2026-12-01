@@ -62,6 +62,10 @@
 
     <table width="100%">
         <tr>
+            <td class="label">ID</td>
+            <td class="entry"><asp:Label ID="lblParamedicID" runat="server" /></td>
+        <td width="20"></td><td></td></tr>
+        <tr>
             <td class="label">Dokter</td>
             <td class="entry"><asp:Label ID="lblParamedicName" runat="server" /></td>
         <td width="20"></td><td></td></tr>

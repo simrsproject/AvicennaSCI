@@ -69,6 +69,7 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 return;
             }
 
+            lblParamedicID.Text = paramedic.ParamedicID;
             lblParamedicName.Text = paramedic.ParamedicName;
             lblNamaKTP.Text = paramedic.NamaKTP;
             lblSsn.Text = paramedic.Ssn;

@@ -53,6 +53,11 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
         protected global::Telerik.Web.UI.RadWindow winRevoke;
 
         /// <summary>
+        /// lblParamedicID control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.Label lblParamedicID;
+
+        /// <summary>
         /// lblParamedicName control.
         /// </summary>
         protected global::System.Web.UI.WebControls.Label lblParamedicName;
