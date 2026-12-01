@@ -23,6 +23,11 @@ namespace Temiang.Avicenna.Tests.Tilaka
                 return Record;
             }
 
+            public TilakaRegistrationRecord FindLatestByTilakaName(string tilakaName)
+            {
+                return Record;
+            }
+
             public IList<TilakaRegistrationRecord> FindPending(int max)
             {
                 return new List<TilakaRegistrationRecord>();

@@ -6,6 +6,7 @@ namespace Temiang.Avicenna.Common.Tilaka
     {
         TilakaRegistrationRecord FindByRequestId(string requestId);
         TilakaRegistrationRecord FindLatest(string relatedType, string relatedId);
+        TilakaRegistrationRecord FindLatestByTilakaName(string tilakaName);
         IList<TilakaRegistrationRecord> FindPending(int max);
         void Save(TilakaRegistrationRecord record);
     }

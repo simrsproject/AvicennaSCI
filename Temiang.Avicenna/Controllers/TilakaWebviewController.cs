@@ -43,18 +43,21 @@ namespace Temiang.Avicenna.Controllers
                 return View("Return", revokeResult);
             }
 
-            if (string.IsNullOrWhiteSpace(requestId))
+            var request = TilakaWebviewReturnResolver.Resolve(
+                repository,
+                requestId,
+                Request.QueryString["tilaka_name"],
+                Request.QueryString["tilaka-name"],
+                Request.QueryString["issue_id"]);
+
+            if (request.IsReEnroll)
             {
-                var issueId = Request.QueryString["issue_id"];
-                if (!string.IsNullOrWhiteSpace(issueId))
-                {
-                    return View(new TilakaReEnrollReturnHandler(repository, service)
-                        .Process(issueId));
-                }
+                return View(new TilakaReEnrollReturnHandler(repository, service)
+                    .Process(request.RequestId));
             }
 
             var handler = new TilakaWebviewReturnHandler(repository, service);
-            return View(handler.Process(requestId));
+            return View(handler.Process(request.RequestId));
         }
     }
 }

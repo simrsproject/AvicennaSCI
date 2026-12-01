@@ -17,5 +17,15 @@ namespace Temiang.Avicenna.Tests.Tilaka
                 TilakaWebviewRequest.ResolveRequestId(null, null, "legacy"));
             Assert.IsNull(TilakaWebviewRequest.ResolveRequestId(" ", null, null));
         }
+
+        [TestMethod]
+        public void ResolveTilakaName_PrefersCanonicalThenAliasAndTrims()
+        {
+            Assert.AreEqual("alvindacosta123",
+                TilakaWebviewRequest.ResolveTilakaName(" alvindacosta123 ", "alias"));
+            Assert.AreEqual("alias",
+                TilakaWebviewRequest.ResolveTilakaName(null, " alias "));
+            Assert.IsNull(TilakaWebviewRequest.ResolveTilakaName(" ", " "));
+        }
     }
 }

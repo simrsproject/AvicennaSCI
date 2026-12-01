@@ -31,6 +31,19 @@ namespace Temiang.Avicenna.Common.Tilaka
             return entity.Load(query) ? Map(entity) : null;
         }
 
+        public TilakaRegistrationRecord FindLatestByTilakaName(string tilakaName)
+        {
+            if (string.IsNullOrWhiteSpace(tilakaName)) return null;
+
+            var query = new TilakaRegistrationQuery();
+            query.Where(query.TilakaName == tilakaName, query.IsLatest == true);
+            query.es.Top = 1;
+            query.OrderBy(query.TilakaRegistrationID.Descending);
+
+            var entity = new TilakaRegistration();
+            return entity.Load(query) ? Map(entity) : null;
+        }
+
         public IList<TilakaRegistrationRecord> FindPending(int max)
         {
             var query = new TilakaRegistrationQuery();

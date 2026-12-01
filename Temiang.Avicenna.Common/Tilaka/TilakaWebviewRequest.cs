@@ -8,5 +8,11 @@ namespace Temiang.Avicenna.Common.Tilaka
             if (!string.IsNullOrWhiteSpace(requestIdAlias)) return requestIdAlias;
             return registerId;
         }
+
+        public static string ResolveTilakaName(string tilakaName, string tilakaNameAlias)
+        {
+            if (!string.IsNullOrWhiteSpace(tilakaName)) return tilakaName.Trim();
+            return string.IsNullOrWhiteSpace(tilakaNameAlias) ? null : tilakaNameAlias.Trim();
+        }
     }
 }
