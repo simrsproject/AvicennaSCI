@@ -182,6 +182,17 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 : "TilakaSignedFileHandler.ashx?id=" + Uri.EscapeDataString(id);
         }
 
+        protected string GetCasemixDetailUrl(object registrationNo)
+        {
+            var regNo = Convert.ToString(registrationNo);
+            if (string.IsNullOrWhiteSpace(regNo))
+                return string.Empty;
+
+            return ResolveUrl("~/Module/RADT/Bpjs/Casemix/CasemixDetail.aspx")
+                + "?md=new&regno=" + Uri.EscapeDataString(regNo)
+                + "&appst=";
+        }
+
         private TilakaQuickSignSubmitResult ProcessSignature(long casemixFileId)
         {
             try

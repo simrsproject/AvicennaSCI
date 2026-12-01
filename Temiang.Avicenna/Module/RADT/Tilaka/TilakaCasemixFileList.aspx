@@ -112,7 +112,15 @@
         OnNeedDataSource="grdList_NeedDataSource" OnItemCommand="grdList_ItemCommand">
         <MasterTableView DataKeyNames="CasemixFileID" ClientDataKeyNames="CasemixFileID" AutoGenerateColumns="false">
             <Columns>
-                <telerik:GridBoundColumn DataField="RegistrationNo" HeaderText="Registration No" UniqueName="RegistrationNo" />
+                <telerik:GridTemplateColumn HeaderText="Registration No" UniqueName="RegistrationNo">
+                    <ItemTemplate>
+                        <asp:HyperLink ID="lnkRegistrationNo" runat="server"
+                            Text='<%# Eval("RegistrationNo") %>'
+                            NavigateUrl='<%# GetCasemixDetailUrl(Eval("RegistrationNo")) %>'
+                            Target="_blank"
+                            Visible='<%# !string.IsNullOrWhiteSpace(Convert.ToString(Eval("RegistrationNo"))) %>' />
+                    </ItemTemplate>
+                </telerik:GridTemplateColumn>
                 <telerik:GridBoundColumn DataField="ParamedicID" HeaderText="ID Dokter" UniqueName="ParamedicID" />
                 <telerik:GridBoundColumn DataField="ParamedicName" HeaderText="Nama Dokter" UniqueName="ParamedicName" />
                 <telerik:GridBoundColumn DataField="FileName" HeaderText="File Name" UniqueName="FileName" />
