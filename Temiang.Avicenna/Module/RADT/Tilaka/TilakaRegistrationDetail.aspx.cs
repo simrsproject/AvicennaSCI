@@ -101,7 +101,8 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                               && record != null
                               && !string.IsNullOrWhiteSpace(record.TilakaName);
             var canStartRegistration = isUsingESignature
-                                       && CanStartRegistration(state)
+                                       && TilakaRegistrationActionRules.CanStartNewRegistration(
+                                           record, state, DateTime.Now)
                                        && !canReEnroll;
             var showConsent = canStartRegistration || canReEnroll;
 
@@ -135,14 +136,6 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
 
             if (!isUsingESignature)
                 ShowWarning("Dokter ini tidak menggunakan tanda tangan elektronik.");
-        }
-
-        private static bool CanStartRegistration(string state)
-        {
-            return state == TilakaRegistrationState.BelumTerdaftar
-                   || state == TilakaRegistrationState.Kedaluwarsa
-                   || state == TilakaRegistrationState.KycGagal
-                   || state == TilakaRegistrationState.Ditolak;
         }
 
         private static bool CanReEnroll(string state, TilakaRegistrationRecord record)

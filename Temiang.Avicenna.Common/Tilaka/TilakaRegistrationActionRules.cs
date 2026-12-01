@@ -24,5 +24,28 @@ namespace Temiang.Avicenna.Common.Tilaka
         {
             return isUsingESignature && CanRevoke(record, state);
         }
+
+        public static bool CanStartNewRegistration(TilakaRegistrationRecord record, string state, DateTime now)
+        {
+            if (state == TilakaRegistrationState.BelumTerdaftar
+                || state == TilakaRegistrationState.Kedaluwarsa
+                || state == TilakaRegistrationState.Ditolak)
+                return true;
+
+            if (state != TilakaRegistrationState.KycGagal || record == null)
+                return false;
+
+            if (record.DateExpire.HasValue && record.DateExpire.Value < now)
+                return true;
+
+            // Manual registration masih berjalan (P/I) atau sudah sukses (S):
+            // jangan buat UUID baru; lanjutkan melalui webview yang ada.
+            return string.Equals(record.ManualRegistrationStatus,
+                       TilakaConstant.ManualRegistrationStatus.Fail,
+                       StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(record.ManualRegistrationStatus,
+                       TilakaConstant.ManualRegistrationStatus.Expired,
+                       StringComparison.OrdinalIgnoreCase);
+        }
     }
 }

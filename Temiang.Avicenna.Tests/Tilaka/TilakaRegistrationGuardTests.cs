@@ -79,5 +79,66 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.IsFalse(result.CanContinue);
             StringAssert.Contains(result.Message, "Aktif");
         }
+
+        [TestMethod]
+        public void KycFailedManualInProgress_OffersContinue()
+        {
+            var now = Now();
+            var latest = KycFailedRecord(TilakaConstant.ManualRegistrationStatus.NotStarted,
+                now.AddDays(2));
+
+            var result = TilakaRegistrationGuard.Check(Input(), latest, now);
+
+            Assert.IsFalse(result.CanRegister);
+            Assert.IsTrue(result.CanContinue);
+            StringAssert.Contains(result.Message, "Buka Webview");
+        }
+
+        [TestMethod]
+        public void KycFailedManualFinal_AllowsRegistration()
+        {
+            var now = Now();
+            var latest = KycFailedRecord(TilakaConstant.ManualRegistrationStatus.Fail,
+                now.AddDays(2));
+
+            Assert.IsTrue(TilakaRegistrationGuard.Check(Input(), latest, now).CanRegister);
+        }
+
+        [TestMethod]
+        public void KycFailedManualExpired_AllowsRegistration()
+        {
+            var now = Now();
+            var latest = KycFailedRecord(TilakaConstant.ManualRegistrationStatus.Expired,
+                now.AddDays(2));
+
+            Assert.IsTrue(TilakaRegistrationGuard.Check(Input(), latest, now).CanRegister);
+        }
+
+        [TestMethod]
+        public void KycFailedExpired_AllowsRegistration()
+        {
+            var now = Now();
+            var latest = KycFailedRecord(TilakaConstant.ManualRegistrationStatus.NotStarted,
+                now.AddMinutes(-1));
+
+            Assert.IsTrue(TilakaRegistrationGuard.Check(Input(), latest, now).CanRegister);
+        }
+
+        private static DateTime Now()
+        {
+            return new DateTime(2026, 12, 1, 13, 0, 0);
+        }
+
+        private static TilakaRegistrationRecord KycFailedRecord(string manualStatus, DateTime dateExpire)
+        {
+            return new TilakaRegistrationRecord
+            {
+                RegistrationRequestID = "uuid-1",
+                RegistrationDateTime = Now().AddMinutes(-5),
+                DateExpire = dateExpire,
+                KycStatus = TilakaConstant.KycStatus.Fail,
+                ManualRegistrationStatus = manualStatus
+            };
+        }
     }
 }
