@@ -12,7 +12,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
     {
         protected void Page_Init(object sender, EventArgs e)
         {
-            ProgramID = AppConstant.Program.AdmedikaDischargeOp;
+            ProgramID = IsInpatientRoute ? AppConstant.Program.AdmedikaDischargeIp : AppConstant.Program.AdmedikaDischargeOp;
 
             if (IsPostBack) return;
 
@@ -29,10 +29,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
         {
             if (!IsInpatientRoute) return;
 
-            Title = "Discharge AdMedika InPatient - Not Available";
-            pnlUnavailable.Visible = true;
-            CollapsePanel1.Visible = false;
-            grdList.Visible = false;
+            Title = "Discharge AdMedika InPatient";
         }
 
         protected override void OnLoadComplete(EventArgs e)
@@ -53,10 +50,10 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void grdList_NeedDataSource(object source, GridNeedDataSourceEventArgs e)
         {
-            grdList.DataSource = IsInpatientRoute ? new DataTable() : DischargeTable;
+            grdList.DataSource = DischargeTable;
         }
 
-        private bool IsInpatientRoute
+        protected bool IsInpatientRoute
         {
             get
             {
@@ -124,7 +121,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 HttpUtility.JavaScriptStringEncode(id), actionText,
                 ResolveUrl("~/Images/Toolbar/" + (actionText == "View" ? "views16.png" : "process16.png")));
 
-            if (hasLoc)
+            if (hasLoc && !IsInpatientRoute)
             {
                 html += string.Format(
                     "&nbsp;&nbsp;<a href=\"#\" onclick=\"printLOC('{0}');return false;\" title=\"Print LOC\" style=\"display:inline-block;white-space:nowrap;text-decoration:none;background:url('{1}') no-repeat left center;padding-left:20px;line-height:20px;\">Print LOC</a>",
@@ -171,8 +168,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 );
 
                 claim.Where(
-                    claim.CovID == AdmedikaConstant.CoverageID.GP,
-                    registration.SRRegistrationType == AppConstant.RegistrationType.OutPatient,
+                    claim.CovID == (IsInpatientRoute ? AdmedikaConstant.CoverageID.HNS : AdmedikaConstant.CoverageID.GP),
+                    registration.SRRegistrationType == (IsInpatientRoute ? AppConstant.RegistrationType.InPatient : AppConstant.RegistrationType.OutPatient),
                     registration.IsVoid == false);
 
                 if (!txtDateFrom.IsEmpty)

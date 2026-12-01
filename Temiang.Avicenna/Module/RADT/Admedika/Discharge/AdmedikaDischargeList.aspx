@@ -10,7 +10,7 @@
             function openDischarge(id) {
                 var oWnd = $find("<%= winDischarge.ClientID %>");
                 oWnd.argument = new Object();
-                oWnd.setUrl("AdmedikaDischargeDialog.aspx?id=" + encodeURIComponent(id));
+                oWnd.setUrl("<%= IsInpatientRoute ? "AdmedikaInpatientDialog.aspx" : "AdmedikaDischargeDialog.aspx" %>?id=" + encodeURIComponent(id));
                 oWnd.show();
             }
 

@@ -87,7 +87,9 @@
                     if (!claimID) return;
                     var dischargeWindow = $find('<%= winAdmedikaDischarge.ClientID %>');
                     dischargeWindow.argument = null;
-                    dischargeWindow.setUrl('<%= ResolveUrl("~/Module/RADT/Admedika/Discharge/AdmedikaDischargeDialog.aspx") %>?id=' + encodeURIComponent(claimID));
+                    var inpatient = args.get_item().get_attributes().getAttribute('inpatient') === 'Y';
+                    var page = inpatient ? 'AdmedikaInpatientDialog.aspx' : 'AdmedikaDischargeDialog.aspx';
+                    dischargeWindow.setUrl('<%= ResolveUrl("~/Module/RADT/Admedika/Discharge/") %>' + page + '?id=' + encodeURIComponent(claimID));
                     dischargeWindow.show();
                     return;
                 }
