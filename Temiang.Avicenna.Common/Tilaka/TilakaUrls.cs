@@ -62,6 +62,14 @@ namespace Temiang.Avicenna.Common.Tilaka
             return config.BaseUrl + "/personal-webview/guide" + BuildQuery(query);
         }
 
+        public static string KycManualFormWebview(TilakaConfig config, string requestId)
+        {
+            var query = new Dictionary<string, string>();
+            query["request_id"] = requestId;
+            AddIfAny(query, "redirect_url", config.WebviewRedirectUrl);
+            return config.BaseUrl + "/personal-webview/form" + BuildQuery(query);
+        }
+
         public static string ActivationWebview(TilakaConfig config, string requestId)
         {
             var query = new Dictionary<string, string>();

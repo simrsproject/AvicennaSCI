@@ -226,6 +226,11 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             var isReEnroll = string.Equals(record.RequestType,
                 TilakaConstant.RequestType.ReEnroll, StringComparison.OrdinalIgnoreCase);
 
+            if (state == TilakaRegistrationState.KycGagal && !isReEnroll)
+            {
+                return TilakaUrls.KycManualFormWebview(config, record.RegistrationRequestID);
+            }
+
             if (state == TilakaRegistrationState.SertifikatTerbit)
             {
                 return isReEnroll

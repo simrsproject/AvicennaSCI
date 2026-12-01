@@ -84,6 +84,17 @@ namespace Temiang.Avicenna.Tests.Tilaka
         }
 
         [TestMethod]
+        public void KycManualFormWebview_UsesFormEndpointAndEncodesRedirectUrl()
+        {
+            var config = Config();
+            config.WebviewRedirectUrl = "https://avi.rsimmanuel.net:8085/TilakaWebview/Return";
+            var url = TilakaUrls.KycManualFormWebview(config, "cce9f13f-ea39-4962-a4ef-afa8201b0000");
+            Assert.AreEqual(
+                "https://sb-api.tilaka.id/personal-webview/form?request_id=cce9f13f-ea39-4962-a4ef-afa8201b0000&redirect_url=https%3A%2F%2Favi.rsimmanuel.net%3A8085%2FTilakaWebview%2FReturn",
+                url);
+        }
+
+        [TestMethod]
         public void ActivationWebview_IncludesSettingAndChannel()
         {
             var config = Config();
