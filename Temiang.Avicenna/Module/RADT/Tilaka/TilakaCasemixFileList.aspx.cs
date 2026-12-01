@@ -190,7 +190,7 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
 
             return ResolveUrl("~/Module/RADT/Bpjs/Casemix/CasemixDetail.aspx")
                 + "?md=new&regno=" + regNo
-                + "&appst=";
+                + "&appst=&tab=pgDocument";
         }
 
         private TilakaQuickSignSubmitResult ProcessSignature(long casemixFileId)
