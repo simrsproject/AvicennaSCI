@@ -189,7 +189,7 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 return string.Empty;
 
             return ResolveUrl("~/Module/RADT/Bpjs/Casemix/CasemixDetail.aspx")
-                + "?md=new&regno=" + Uri.EscapeDataString(regNo)
+                + "?md=new&regno=" + regNo
                 + "&appst=";
         }
 
