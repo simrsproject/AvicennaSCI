@@ -119,6 +119,14 @@ namespace Temiang.Avicenna.Tests.Admedika
             Assert.AreEqual("12380291", payload["terminalID"].ToString());
             Assert.AreEqual("3", payload["totItems"].ToString());
             Assert.AreEqual(2, ((JArray)payload["itemizedBill"]).Count);
+            foreach (var group in payload["itemizedBill"])
+                foreach (var item in group["itemList"])
+                {
+                    Assert.IsNotNull(item["benID"], "Unassigned benefit must still be present in the wire request.");
+                    Assert.AreEqual(string.Empty, item["benID"].ToString());
+                    Assert.IsNotNull(item["remarks"], "Empty item remarks must still be present in the wire request.");
+                    Assert.AreEqual(string.Empty, item["remarks"].ToString());
+                }
         }
 
         [TestMethod]

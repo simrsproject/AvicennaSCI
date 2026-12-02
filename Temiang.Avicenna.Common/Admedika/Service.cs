@@ -676,8 +676,9 @@ namespace Temiang.Avicenna.Common.Admedika
                     item.TotPrice = Normalize(item.TotPrice);
                     item.Discount = Normalize(item.Discount);
                     item.NonMedicalFlag = NormalizeFlag(item.NonMedicalFlag);
-                    item.BenID = Normalize(item.BenID);
-                    item.Remarks = Normalize(item.Remarks);
+                    // The inpatient gateway requires the key even when no benefit is assigned.
+                    item.BenID = Normalize(item.BenID) ?? string.Empty;
+                    item.Remarks = Normalize(item.Remarks) ?? string.Empty;
 
                     if (string.IsNullOrEmpty(item.Code))
                         return ValidationFailed(response, "item code cannot be empty.");

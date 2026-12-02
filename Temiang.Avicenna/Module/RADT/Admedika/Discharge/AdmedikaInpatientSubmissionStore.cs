@@ -61,7 +61,7 @@ IF EXISTS (SELECT 1 FROM dbo.AdmedikaInpatientSubmission WITH (UPDLOCK, HOLDLOCK
          (@ServiceId='FINAL_BILL' AND ServiceID='FINAL_BILL' AND FinalFlag='Y' AND SubmissionStatus='Succeeded')))
 BEGIN
     ROLLBACK TRANSACTION;
-    RAISERROR('Pengiriman masih berjalan, hasilnya belum diketahui, atau tagihan final sudah diterima. Periksa riwayat dan status klaim.',16,1);
+    RAISERROR('A submission is in progress, its outcome is unknown, or the final bill has already been accepted. Check submission history and claim status.',16,1);
     RETURN;
 END;
 INSERT dbo.AdmedikaInpatientSubmission

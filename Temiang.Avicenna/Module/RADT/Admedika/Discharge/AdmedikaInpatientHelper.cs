@@ -18,6 +18,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
         {
             public string Message { get; set; }
             public string FormFUrl { get; set; }
+            public bool Succeeded { get; set; }
+            public bool RequiresReview { get; set; }
         }
 
         public static AssessmentResult CheckAssessment(long claimTransactionId, bool discharge)
@@ -28,7 +30,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 claim.CovID != AdmedikaConstant.CoverageID.HNS ||
                 !registration.LoadByPrimaryKey(claim.RegistrationNo) || registration.IsVoid == true ||
                 registration.SRRegistrationType != AppConstant.RegistrationType.InPatient)
-                return new AssessmentResult { Message = "Klaim rawat inap tidak tersedia." };
+                return new AssessmentResult { Message = "The inpatient claim is unavailable." };
 
             var service = new AdmedikaService();
             if (discharge)
@@ -103,10 +105,12 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 };
 
             if (string.IsNullOrWhiteSpace(responseId) || responseId != claimId)
-                return new AssessmentResult { Message = "Nomor klaim pada respons AdMedika tidak sesuai." };
+                return new AssessmentResult { Message = "The claim ID in the AdMedika response does not match." };
 
             var result = new AssessmentResult
             {
+                Succeeded = true,
+                RequiresReview = status == AdmedikaConstant.ClaimStatusID.EligibilityApproved,
                 Message = string.Format("{0} | Status: {1} {2} | Approved: {3} | Patient excess: {4}",
                     statusText, status, description, approved, excess)
             };

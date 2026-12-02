@@ -22,7 +22,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             if (!claim.LoadByPrimaryKey(id) || claim.CovID != AdmedikaConstant.CoverageID.HNS ||
                 !registration.LoadByPrimaryKey(claim.RegistrationNo) || registration.IsVoid == true ||
                 registration.SRRegistrationType != AppConstant.RegistrationType.InPatient)
-                throw new InvalidOperationException("Klaim rawat inap tidak tersedia.");
+                throw new InvalidOperationException("The inpatient claim is unavailable.");
             return claim;
         }
 
@@ -33,7 +33,17 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             query.Select(query.DiagnoseID);
             query.Where(query.RegistrationNo == claim.RegistrationNo, query.IsVoid == false);
             query.OrderBy(query.SequenceNo.Ascending);
-            return string.Join(", ", query.LoadDataTable().AsEnumerable()
+            var diagnoses = query.LoadDataTable().AsEnumerable()
+                .Select(row => Convert.ToString(row["DiagnoseID"]))
+                .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct().ToArray();
+            if (diagnoses.Length > 0) return string.Join(", ", diagnoses);
+
+            // Inpatient assessments record working diagnoses separately from final diagnoses.
+            var working = new RegistrationInfoMedicDiagnoseQuery();
+            working.Select(working.DiagnoseID);
+            working.Where(working.RegistrationNo == claim.RegistrationNo, working.IsVoid == false);
+            working.OrderBy(working.SequenceNo.Ascending);
+            return string.Join(", ", working.LoadDataTable().AsEnumerable()
                 .Select(row => Convert.ToString(row["DiagnoseID"]))
                 .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct());
         }
@@ -42,17 +52,17 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             string diagnosis, DateTime admission, DateTime? discharge, bool final,
             string invoiceNo, DateTime? invoiceDate, string remarks, string preparedBy)
         {
-            if (billing.Rows.Count == 0) throw new InvalidOperationException("Billing belum tersedia.");
+            if (billing.Rows.Count == 0) throw new InvalidOperationException("No billing items are available.");
             if (admission > DateTime.Now || (discharge.HasValue &&
                 (discharge < admission || discharge > DateTime.Now)))
-                throw new InvalidOperationException("Periksa tanggal masuk dan tanggal pulang.");
+                throw new InvalidOperationException("Check the admission and discharge dates and times.");
             if (final && (!discharge.HasValue || string.IsNullOrWhiteSpace(diagnosis)))
-                throw new InvalidOperationException("Diagnosis dan tanggal pulang wajib diisi untuk tagihan final.");
+                throw new InvalidOperationException("Diagnosis and discharge date are required for the final bill.");
             var groups = new List<FinalBillGroup>();
             foreach (var group in billing.AsEnumerable().GroupBy(row => Convert.ToString(row["GroupCode"])))
             {
                 if (string.IsNullOrWhiteSpace(group.Key))
-                    throw new InvalidOperationException("Kelompok item billing belum terisi.");
+                    throw new InvalidOperationException("A billing item group is missing.");
                 var items = new List<FinalBillItem>();
                 foreach (var row in group)
                 {
@@ -60,7 +70,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                     var discount = AdmedikaInpatientBillingProvider.Amount(row, "DiscountAmount");
                     var qty = AdmedikaInpatientBillingProvider.Amount(row, "Quantity");
                     if (gross < 0 || discount < 0 || discount > gross || qty < 0 || qty > 999)
-                        throw new InvalidOperationException("Billing memiliki koreksi/retur atau nilai yang perlu direkonsiliasi sebelum dikirim.");
+                        throw new InvalidOperationException("Billing contains corrections, returns, or amounts that require reconciliation before submission.");
                     items.Add(new FinalBillItem
                     {
                         Code = Convert.ToString(row["ItemID"]), Name = Convert.ToString(row["ItemName"]),
@@ -95,15 +105,15 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
         {
             var claim = LoadClaim(claimId);
             if (claim.IsClosed == true || claim.ClStatus == AdmedikaConstant.ClaimStatusID.ValidClaims)
-                throw new InvalidOperationException("Klaim sudah selesai.");
+                throw new InvalidOperationException("The claim is already completed.");
             if (new[] { "22", "34", "36", "38", "44", "47" }.Contains(claim.ClStatus))
-                throw new InvalidOperationException("Status klaim memerlukan pemeriksaan assessment atau dokumen sebelum pengiriman tagihan.");
+                throw new InvalidOperationException("The claim status requires assessment or document review before bill submission.");
             if (bill.ClID != claim.ClID || bill.CardNo != claim.CardNo)
-                throw new InvalidOperationException("Identitas klaim berubah. Muat ulang halaman.");
+                throw new InvalidOperationException("Claim details have changed. Reload the page.");
             var history = AdmedikaInpatientSubmissionStore.History(claimId);
             if (history.AsEnumerable().Any(row => Convert.ToString(row["FinalFlag"]) == "Y" &&
                 Convert.ToString(row["SubmissionStatus"]) == "Succeeded"))
-                throw new InvalidOperationException("Tagihan final sudah diterima. Periksa hasil assessment.");
+                throw new InvalidOperationException("The final bill has already been accepted. Check the assessment result.");
             var service = new AdmedikaService();
             if (!string.IsNullOrWhiteSpace(bill.DiagnosisCodeList))
             {
@@ -130,10 +140,15 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             }
             return new AssessmentResult
             {
-                Message = matches ? (bill.FinalFlag == "Y"
-                    ? "Tagihan final diterima AdMedika. Menunggu assessment."
-                    : "Tagihan sementara diterima AdMedika.")
-                    : response.TechnicalError ?? response.ErrorDesc ?? "Periksa hasil pengiriman pada riwayat dan status klaim."
+                Succeeded = matches,
+                RequiresReview = matches && bill.FinalFlag == "Y" && response.ClStatus == "08",
+                Message = matches ? string.Format("{0} Claim status {1} — {2}.{3}",
+                    bill.FinalFlag == "Y" ? "AdMedika accepted the final bill." : "AdMedika accepted the interim bill.",
+                    response.ClStatus, response.ClDesc,
+                    bill.FinalFlag == "Y" && response.ClStatus == "08"
+                        ? " The claim status does not yet meet the Discharge IP requirement. Check the status again or contact AdMedika."
+                        : bill.FinalFlag == "Y" ? " Awaiting assessment results." : string.Empty)
+                    : response.TechnicalError ?? response.ErrorDesc ?? "Check the submission history and claim status."
             };
         }
     }

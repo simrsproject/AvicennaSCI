@@ -18,7 +18,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             charges.InnerJoin(header).On(charges.TransactionNo == header.TransactionNo);
             charges.InnerJoin(item).On(charges.ItemID == item.ItemID);
             charges.Select(charges.TransactionNo, charges.SequenceNo, charges.ItemID, item.ItemName,
-                item.ItemGroupID.As("GroupCode"), charges.ChargeQuantity.As("Quantity"),
+                item.ItemGroupID.As("GroupCode"), charges.ChargeQuantity.As("Quantity"), charges.Price.As("UnitPrice"),
                 header.TransactionDate.As("IssueDate"),
                 "<CASE WHEN c.IsCorrection = 1 THEN -ABS(a.ChargeQuantity * a.Price + a.CitoAmount) ELSE a.ChargeQuantity * a.Price + a.CitoAmount END AS GrossAmount>",
                 "<CASE WHEN c.IsCorrection = 1 THEN -ABS(a.DiscountAmount) ELSE a.DiscountAmount END AS DiscountAmount>");
@@ -39,7 +39,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             prescription.Select(prescription.PrescriptionNo.As("TransactionNo"), prescription.SequenceNo,
                 "<CASE WHEN ISNULL(a.ItemInterventionID, '') = '' THEN a.ItemID ELSE a.ItemInterventionID END AS ItemID>",
                 "<ISNULL((SELECT TOP 1 ItemName FROM Item WHERE ItemID = NULLIF(a.ItemInterventionID, '')), b.ItemName) AS ItemName>",
-                drug.ItemGroupID.As("GroupCode"), prescription.ResultQty.As("Quantity"),
+                drug.ItemGroupID.As("GroupCode"), prescription.ResultQty.As("Quantity"), prescription.Price.As("UnitPrice"),
                 prescriptionHeader.PrescriptionDate.As("IssueDate"),
                 "<a.LineAmount + ISNULL(a.DiscountAmount, 0) AS GrossAmount>", prescription.DiscountAmount);
             prescription.Where(prescriptionHeader.RegistrationNo.In(registrations), prescriptionHeader.IsVoid == false,

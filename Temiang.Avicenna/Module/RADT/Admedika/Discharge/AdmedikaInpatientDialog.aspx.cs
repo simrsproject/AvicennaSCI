@@ -14,13 +14,14 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 {
     public class AdmedikaInpatientDialog : BasePageDialog
     {
-        protected Label lblMessage, lblClaim, lblTotal;
+        protected Label lblMessage, lblClaim, lblHistoryInfo;
         protected RadTextBox txtDiagnosis, txtInvoice, txtRemarks;
         protected RadDateTimePicker dtAdmission, dtDischarge;
         protected RadDatePicker dtInvoice;
         protected RadGrid grdBilling, grdHistory;
         protected Button btnRefresh, btnInterim, btnFinal, btnAssessment, btnDischarge;
         protected HyperLink lnkFormF, lnkMonitoring, lnkDocuments;
+        private bool _claimUnavailable;
 
         private long ClaimId
         {
@@ -30,6 +31,42 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
         protected void Page_Init(object sender, EventArgs e)
         {
             ProgramID = AppConstant.Program.AdmedikaDischargeIp;
+        }
+
+        protected override void OnPreRender(EventArgs e)
+        {
+            base.OnPreRender(e);
+            if (!_claimUnavailable)
+            {
+                try
+                {
+                    var claim = AdmedikaInpatientHelper.LoadClaim(ClaimId);
+                    var closed = claim.IsClosed == true || claim.ClStatus == "40";
+                    var viewingHistory = Equals(ViewState["ViewingHistory"], true);
+                    lblHistoryInfo.Visible = viewingHistory;
+                    btnRefresh.Text = viewingHistory ? "Back to Current Billing" : "Refresh Billing";
+                    var finalReceived = new[] { "22", "34", "36", "38", "44", "47" }.Contains(claim.ClStatus);
+                    btnInterim.Enabled = btnFinal.Enabled = !closed && !viewingHistory && !finalReceived;
+                    txtDiagnosis.ReadOnly = txtInvoice.ReadOnly = txtRemarks.ReadOnly = closed || viewingHistory;
+                    dtAdmission.Enabled = dtDischarge.Enabled = dtInvoice.Enabled = !closed && !viewingHistory;
+                    grdBilling.Enabled = !closed && !viewingHistory;
+                    btnRefresh.Enabled = !closed;
+                    lblClaim.Text = Server.HtmlEncode(string.Format("{0} | {1} | Claim {2} | {3} {4}",
+                        claim.RegistrationNo, claim.PatientName, claim.ClID, claim.ClStatus, claim.ClDesc));
+                }
+                catch (Exception ex)
+                {
+                    ShowError(ex);
+                    btnInterim.Enabled = btnFinal.Enabled = btnAssessment.Enabled = btnDischarge.Enabled = false;
+                }
+            }
+            lblMessage.Visible = !string.IsNullOrWhiteSpace(lblMessage.Text);
+            if (lblMessage.Visible)
+                System.Web.UI.ScriptManager.RegisterStartupScript(this, GetType(), "showInpatientMessage",
+                    "document.getElementById('" + lblMessage.ClientID + "').scrollIntoView({block:'nearest'});", true);
+            else if (lblHistoryInfo.Visible)
+                System.Web.UI.ScriptManager.RegisterStartupScript(this, GetType(), "showInpatientHistory",
+                    "document.getElementById('" + lblHistoryInfo.ClientID + "').scrollIntoView({block:'nearest'});", true);
         }
 
         protected void Page_Load(object sender, EventArgs e)
@@ -67,11 +104,12 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 {
                     var billId = AdmedikaInpatientSubmissionStore.LatestBillId(ClaimId);
                     if (billId > 0) ShowBillSnapshot(billId);
-                    else lblMessage.Text = "Billing saat ini. Isian pengiriman lama belum tersedia.";
+                    else lblMessage.Text = "Current billing is displayed. Previous submission details are unavailable.";
                 }
             }
             catch (Exception ex)
             {
+                _claimUnavailable = true;
                 ShowError(ex);
                 btnInterim.Enabled = btnFinal.Enabled = btnAssessment.Enabled = btnDischarge.Enabled = false;
             }
@@ -88,10 +126,6 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
         {
             var billing = ViewState["Billing"] as DataTable;
             grdBilling.DataSource = billing;
-            if (billing != null)
-                lblTotal.Text = string.Format("Gross {0:N2} | Net {1:N2}",
-                    billing.AsEnumerable().Sum(row => AdmedikaInpatientBillingProvider.Amount(row, "GrossAmount")),
-                    billing.AsEnumerable().Sum(row => AdmedikaInpatientBillingProvider.Amount(row, "NetAmount")));
         }
 
         protected void History_NeedDataSource(object sender, GridNeedDataSourceEventArgs e)
@@ -168,7 +202,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 AdmedikaInpatientHelper.LoadClaim(ClaimId);
                 var json = AdmedikaInpatientSubmissionStore.BillRequest(ClaimId, submissionId);
                 var bill = JsonConvert.DeserializeObject<FinalBillPayload>(json);
-                if (bill == null) throw new InvalidOperationException("Isian pengiriman tidak tersedia.");
+                if (bill == null) throw new InvalidOperationException("Submission details are unavailable.");
                 txtDiagnosis.Text = bill.DiagnosisCodeList;
                 txtInvoice.Text = bill.InvoiceNo;
                 txtRemarks.Text = bill.Remarks;
@@ -204,7 +238,13 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 ViewState["ViewingHistory"] = true;
                 btnInterim.Enabled = btnFinal.Enabled = false;
                 grdBilling.Rebind();
-                lblMessage.Text = "Menampilkan isian pengiriman tersimpan. Klik Refresh Billing untuk kembali ke billing saat ini.";
+                var submission = AdmedikaInpatientSubmissionStore.History(ClaimId).AsEnumerable()
+                    .FirstOrDefault(value => Convert.ToInt64(value["AdmedikaInpatientSubmissionID"]) == submissionId);
+                var sentAt = submission == null ? string.Empty
+                    : Convert.ToDateTime(submission["CreatedDateTime"]).ToString("dd/MM/yyyy HH:mm");
+                lblHistoryInfo.Text = Server.HtmlEncode(string.Format("Submission details {0} — {1}",
+                    sentAt, bill.FinalFlag == "Y" ? "Final Bill" : "Interim Bill"));
+                lblMessage.Text = string.Empty;
             }
             catch (Exception ex) { ShowError(ex); }
         }
@@ -221,19 +261,21 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             try
             {
                 if (Equals(ViewState["ViewingHistory"], true))
-                    throw new InvalidOperationException("Klik Refresh Billing untuk memuat billing saat ini.");
+                    throw new InvalidOperationException("Click Refresh Billing to load current billing.");
                 var claim = AdmedikaInpatientHelper.LoadClaim(ClaimId);
                 var current = AdmedikaInpatientBillingProvider.Load(claim.RegistrationNo);
                 var previous = ViewState["Billing"] as DataTable;
                 if (previous == null || JsonConvert.SerializeObject(current) != JsonConvert.SerializeObject(previous))
                 {
+                    CaptureNonMedical();
                     ViewState["Billing"] = current;
                     grdBilling.Rebind();
-                    lblMessage.Text = "Billing berubah. Periksa rincian terbaru sebelum mengirim kembali.";
+                    lblMessage.Text = "Billing has changed. Review the updated details before submitting again.";
+                    SetMessageStyle(false, true);
                     return;
                 }
                 if (!dtAdmission.SelectedDate.HasValue)
-                    throw new InvalidOperationException("Tanggal masuk wajib diisi.");
+                    throw new InvalidOperationException("Admission date and time are required.");
                 var bill = AdmedikaInpatientHelper.BuildBill(claim, current, txtDiagnosis.Text.Trim(),
                     dtAdmission.SelectedDate.Value, dtDischarge.SelectedDate, final, txtInvoice.Text.Trim(),
                     dtInvoice.SelectedDate, txtRemarks.Text.Trim(), AppSession.UserLogin.UserID);
@@ -265,6 +307,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
         private void ShowResult(AdmedikaInpatientHelper.AssessmentResult result)
         {
             lblMessage.Text = Server.HtmlEncode(result.Message);
+            SetMessageStyle(result.Succeeded, result.RequiresReview);
             lnkFormF.NavigateUrl = result.FormFUrl ?? string.Empty;
             lnkFormF.Visible = !string.IsNullOrEmpty(result.FormFUrl);
             grdHistory.Rebind();
@@ -272,8 +315,17 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         private void ShowError(Exception ex)
         {
+            SetMessageStyle(false, false);
             lblMessage.Text = Server.HtmlEncode(ex is InvalidOperationException ? ex.Message
-                : "Proses tidak dapat diselesaikan. Periksa koneksi dan pemasangan tabel riwayat inpatient.");
+                : "The operation could not be completed. Check the connection and inpatient submission history setup.");
+        }
+
+        private void SetMessageStyle(bool success, bool warning)
+        {
+            lblMessage.Style["border"] = warning ? "1px solid #faebcc"
+                : success ? "1px solid #b7d7bd" : "1px solid #ebccd1";
+            lblMessage.Style["background-color"] = warning ? "#fcf8e3" : success ? "#edf7ef" : "#fdf0ef";
+            lblMessage.Style["color"] = warning ? "#8a6d3b" : success ? "#286238" : "#a94442";
         }
     }
 }
