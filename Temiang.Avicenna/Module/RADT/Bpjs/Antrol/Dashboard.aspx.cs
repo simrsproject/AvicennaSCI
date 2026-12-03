@@ -70,6 +70,12 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.Antrol
 
         protected void btnQueueFilter_Click(object sender, EventArgs e)
         {
+            // A restored/typed date may have text without a synchronized picker value.
+            DateTime serviceDate;
+            if (!txtQueueDate.SelectedDate.HasValue
+                && DateTime.TryParseExact(txtQueueDate.DateInput.Text, "dd/MM/yyyy",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out serviceDate))
+                txtQueueDate.SelectedDate = serviceDate;
             winQueueHistory.VisibleOnPageLoad = false;
             grdTaskQueue.CurrentPageIndex = 0;
             lblQueueHistory.Text = string.Empty;

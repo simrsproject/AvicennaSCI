@@ -7,6 +7,9 @@
         <AjaxSettings>
             <telerik:AjaxSetting AjaxControlID="btnQueueFilter">
                 <UpdatedControls>
+                    <telerik:AjaxUpdatedControl ControlID="txtQueueDate" />
+                    <telerik:AjaxUpdatedControl ControlID="txtQueueBooking" />
+                    <telerik:AjaxUpdatedControl ControlID="cboQueueStatus" />
                     <telerik:AjaxUpdatedControl ControlID="grdTaskQueue" LoadingPanelID="fw_ajxLoadingPanel" />
                     <telerik:AjaxUpdatedControl ControlID="pnlQueueSummary" />
                 </UpdatedControls>
@@ -559,7 +562,9 @@
                                 <tr>
                                     <td class="label">Tanggal Pelayanan</td>
                                     <td class="entry">
-                                        <telerik:RadDatePicker ID="txtQueueDate" runat="server" Width="100px" />
+                                        <telerik:RadDatePicker ID="txtQueueDate" runat="server" Width="100px">
+                                            <DateInput runat="server" DateFormat="dd/MM/yyyy" DisplayDateFormat="dd/MM/yyyy" />
+                                        </telerik:RadDatePicker>
                                     </td>
                                     <td style="text-align: left"></td>
                                 </tr>
