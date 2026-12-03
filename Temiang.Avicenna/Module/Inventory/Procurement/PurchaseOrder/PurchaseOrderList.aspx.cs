@@ -19,11 +19,6 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
 
     public partial class PurchaseOrderList : BasePage
     {
-        // Controls declared here to keep the generated designer untouched.
-        protected System.Web.UI.HtmlControls.HtmlTableRow trConsignmentPr;
-        protected RadComboBox cboConsignmentPr;
-        protected System.Web.UI.WebControls.ImageButton btnFilterConsignmentPr;
-
         private bool _isHideEmptySearchMessage = false;
 
         protected override void OnInit(EventArgs e)
@@ -51,7 +46,6 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
             ProgramID = string.IsNullOrEmpty(Request.QueryString["cons"]) || Request.QueryString["cons"] == "0"
                             ? AppConstant.Program.PurchaseOrder
                             : AppConstant.Program.PurchaseOrderConsignment;
-            trConsignmentPr.Visible = Request.QueryString["cons"] != "1";
             if (!string.IsNullOrEmpty(Request.QueryString["suptype"]))
             {
                 ProgramID = AppConstant.Program.PurchaseOrderFilteredBySupplierType;
@@ -742,10 +736,9 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
 
         private void ApplyPurchaseRequestConsignmentFilter(ItemTransactionQuery query)
         {
-            // The consignment menu always stays restricted, including restored filter values.
-            if (Request.QueryString["cons"] == "1" || cboConsignmentPr.SelectedValue == "1")
+            if (Request.QueryString["cons"] == "1")
                 query.Where(query.IsConsignment == true);
-            else if (cboConsignmentPr.SelectedValue == "0")
+            else
                 query.Where(query.Or(query.IsConsignment.IsNull(), query.IsConsignment == false));
         }
 
@@ -871,8 +864,7 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
                                 string.IsNullOrEmpty(cboSearchFromUnit.SelectedValue) &&
                                 string.IsNullOrEmpty(cboSearchToUnit.SelectedValue) &&
                                 string.IsNullOrEmpty(cboSRItemTypePr.SelectedValue) &&
-                                string.IsNullOrEmpty(cboItemGroupPr.SelectedValue) &&
-                                string.IsNullOrEmpty(cboConsignmentPr.SelectedValue);
+                                string.IsNullOrEmpty(cboItemGroupPr.SelectedValue);
 
 
             if (!ValidateSearch(isEmptyFilter, "Purchase Order"))
