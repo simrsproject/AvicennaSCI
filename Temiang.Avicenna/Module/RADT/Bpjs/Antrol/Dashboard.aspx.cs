@@ -18,7 +18,6 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.Antrol
         protected void Page_Init(object sender, EventArgs e)
         {
             ProgramID = AppConstant.Program.AntrianOnlineDashboard;
-            winQueueHistory.VisibleOnPageLoad = false;
             ScriptManager.GetCurrent(Page)?.RegisterPostBackControl(btnExportAntreanPerTanggal);
 
             if (!IsPostBack)
@@ -61,6 +60,12 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.Antrol
                     }
                 }
             }
+        }
+
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            // Reset after ViewState is restored; only the history command may open the window.
+            winQueueHistory.VisibleOnPageLoad = false;
         }
 
         protected void btnQueueFilter_Click(object sender, EventArgs e)
@@ -158,7 +163,11 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.Antrol
             var item = e.Item as GridDataItem;
             if (item == null) return;
             var booking = Convert.ToString(item.GetDataKeyValue("Booking"));
-            winQueueHistory.VisibleOnPageLoad = true;
+            // Open once for this command instead of persisting visibility in ViewState.
+            ScriptManager.RegisterStartupScript(this, GetType(), "showQueueHistory",
+                "Sys.Application.add_load(function showQueueHistoryOnce() { "
+                + "Sys.Application.remove_load(showQueueHistoryOnce); "
+                + "$find('" + winQueueHistory.ClientID + "').show(); });", true);
             grdQueueHistory.DataSource = new Common.BPJS.Antrian.List.TaskId.Response.List[0];
             grdQueueHistory.DataBind();
             try

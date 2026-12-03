@@ -5,6 +5,19 @@
 <asp:Content ID="Content1" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
     <telerik:RadAjaxManagerProxy ID="RadAjaxManagerProxy1" runat="server">
         <AjaxSettings>
+            <telerik:AjaxSetting AjaxControlID="btnQueueFilter">
+                <UpdatedControls>
+                    <telerik:AjaxUpdatedControl ControlID="grdTaskQueue" LoadingPanelID="fw_ajxLoadingPanel" />
+                    <telerik:AjaxUpdatedControl ControlID="pnlQueueSummary" />
+                </UpdatedControls>
+            </telerik:AjaxSetting>
+            <telerik:AjaxSetting AjaxControlID="grdTaskQueue">
+                <UpdatedControls>
+                    <telerik:AjaxUpdatedControl ControlID="grdTaskQueue" LoadingPanelID="fw_ajxLoadingPanel" />
+                    <telerik:AjaxUpdatedControl ControlID="pnlQueueSummary" />
+                    <telerik:AjaxUpdatedControl ControlID="winQueueHistory" />
+                </UpdatedControls>
+            </telerik:AjaxSetting>
             <telerik:AjaxSetting AjaxControlID="btnFilter">
                 <UpdatedControls>
                     <telerik:AjaxUpdatedControl ControlID="grdList" LoadingPanelID="fw_ajxLoadingPanel" />
@@ -620,7 +633,7 @@
             </telerik:RadGrid>
             <telerik:RadWindow ID="winQueueHistory" runat="server" Title="Riwayat Task BPJS"
                 Width="950px" Height="450px" Modal="true" VisibleOnPageLoad="false"
-                Behaviors="Close,Move,Resize" KeepInScreenBounds="true" DestroyOnClose="false">
+                Behaviors="Close,Move,Resize" KeepInScreenBounds="true" DestroyOnClose="false" EnableViewState="false">
                 <ContentTemplate>
                     <div style="padding: 10px;">
                         <asp:Panel ID="pnlQueueHistoryMessage" runat="server" role="status" Style="margin-bottom: 8px;">
