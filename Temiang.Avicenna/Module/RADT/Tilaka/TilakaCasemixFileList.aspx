@@ -136,6 +136,11 @@
                         <asp:LinkButton ID="btnStatus" runat="server" Text="Status"
                             CommandName="status" CommandArgument='<%# Eval("RequestID") %>'
                             Visible='<%# !string.IsNullOrEmpty(Convert.ToString(Eval("RequestID"))) %>' />
+                        <asp:HyperLink ID="lnkAuth" runat="server" Text="Buka Auth"
+                            Target="_blank"
+                            NavigateUrl='<%# Eval("AuthUrl") %>'
+                            Visible='<%# Eval("CanOpenAuth") %>'
+                            Style="margin-left: 12px;" />
                         <asp:HyperLink ID="lnkDownload" runat="server" Text="Unduh PDF"
                             Target="_blank"
                             NavigateUrl='<%# GetSignedFileUrl(Eval("RequestID")) %>'

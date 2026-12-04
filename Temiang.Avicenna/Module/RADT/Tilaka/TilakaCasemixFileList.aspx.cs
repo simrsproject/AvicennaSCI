@@ -258,6 +258,9 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             table.Columns.Add("RequestStatus", typeof(string));
             table.Columns.Add("CanProcess", typeof(bool));
             table.Columns.Add("CanDelete", typeof(bool));
+            table.Columns.Add("AuthUrl", typeof(string));
+            table.Columns.Add("SignerStatus", typeof(string));
+            table.Columns.Add("CanOpenAuth", typeof(bool));
 
             foreach (DataRow row in table.Rows)
             {
@@ -278,6 +281,19 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                     row["CanProcess"] = TilakaCasemixFileRules.CanProcess(
                         isUsingESignature, status);
                     row["CanDelete"] = TilakaCasemixFileRules.CanDelete(true);
+
+                    var signers = new TilakaQuickSignRepository()
+                        .LoadSigners(request.QuickSignRequestID ?? 0);
+                    var signer = signers.Count > 0 ? signers[0] : null;
+
+                    row["AuthUrl"] = signer == null || string.IsNullOrWhiteSpace(signer.AuthUrl)
+                        ? (object)DBNull.Value
+                        : signer.AuthUrl;
+                    row["SignerStatus"] = signer == null || string.IsNullOrWhiteSpace(signer.Status)
+                        ? (object)DBNull.Value
+                        : signer.Status;
+                    row["CanOpenAuth"] = signer != null
+                        && TilakaQuickSignState.CanOpenAuth(signer.Status, signer.AuthUrl);
                 }
                 else
                 {
@@ -286,6 +302,9 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                     row["CanProcess"] = TilakaCasemixFileRules.CanProcess(
                         isUsingESignature, null);
                     row["CanDelete"] = TilakaCasemixFileRules.CanDelete(false);
+                    row["AuthUrl"] = DBNull.Value;
+                    row["SignerStatus"] = DBNull.Value;
+                    row["CanOpenAuth"] = false;
                 }
             }
 
