@@ -110,5 +110,25 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
                 TilakaQuickSignConstant.SignerStatus.Idle, " "));
         }
+
+        [TestMethod]
+        public void CanOpenAuth_WithSignedFile_ReturnsFalse()
+        {
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Unauthorized, "https://auth", true));
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Idle, "https://auth", true));
+        }
+
+        [TestMethod]
+        public void CanOpenAuth_WithoutSignedFile_UsesExistingRule()
+        {
+            Assert.IsTrue(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Unauthorized, "https://auth", false));
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Done, "https://auth", false));
+            Assert.IsFalse(TilakaQuickSignState.CanOpenAuth(
+                TilakaQuickSignConstant.SignerStatus.Unauthorized, null, false));
+        }
     }
 }

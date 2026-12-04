@@ -292,8 +292,12 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                     row["SignerStatus"] = signer == null || string.IsNullOrWhiteSpace(signer.Status)
                         ? (object)DBNull.Value
                         : signer.Status;
+
+                    var hasSignedFile = !string.IsNullOrWhiteSpace(request.SignedFilePath)
+                        || !string.IsNullOrWhiteSpace(Convert.ToString(row["DownloadPath"]));
                     row["CanOpenAuth"] = signer != null
-                        && TilakaQuickSignState.CanOpenAuth(signer.Status, signer.AuthUrl);
+                        && TilakaQuickSignState.CanOpenAuth(
+                            signer.Status, signer.AuthUrl, hasSignedFile);
                 }
                 else
                 {

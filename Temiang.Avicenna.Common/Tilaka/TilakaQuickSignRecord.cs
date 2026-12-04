@@ -104,5 +104,11 @@ namespace Temiang.Avicenna.Common.Tilaka
                    || string.Equals(status, TilakaQuickSignConstant.SignerStatus.Idle,
                        System.StringComparison.OrdinalIgnoreCase);
         }
+
+        public static bool CanOpenAuth(string status, string authUrl, bool hasSignedFile)
+        {
+            if (hasSignedFile) return false;
+            return CanOpenAuth(status, authUrl);
+        }
     }
 }
