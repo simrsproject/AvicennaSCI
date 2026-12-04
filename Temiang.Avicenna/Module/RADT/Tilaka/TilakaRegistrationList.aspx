@@ -135,6 +135,7 @@
                     </ItemTemplate>
                 </telerik:GridTemplateColumn>
                 <telerik:GridBoundColumn DataField="NamaKTP" HeaderText="Nama KTP" UniqueName="NamaKTP" />
+                <telerik:GridBoundColumn DataField="Ssn" HeaderText="NIK (SSN)" UniqueName="Ssn" />
                 <telerik:GridBoundColumn DataField="Email" HeaderText="Email" UniqueName="Email" />
                 <telerik:GridTemplateColumn HeaderText="Sertifikat Status" UniqueName="StatusText">
                     <ItemTemplate>
@@ -143,8 +144,10 @@
                 </telerik:GridTemplateColumn>
                 <telerik:GridBoundColumn DataField="TilakaName" HeaderText="Tilaka Name" UniqueName="TilakaName" />
                 <telerik:GridBoundColumn DataField="LastCheckedDateTime" HeaderText="Cek Terakhir"
-                    DataFormatString="{0:dd-MM-yyyy HH:mm}" UniqueName="LastCheckedDateTime" />
-                <telerik:GridTemplateColumn HeaderText="Action" UniqueName="Action">
+                    DataFormatString="{0:dd-MM-yyyy HH:mm}" UniqueName="LastCheckedDateTime"
+                    ItemStyle-Width="150px" HeaderStyle-Width="150px" />
+                <telerik:GridTemplateColumn HeaderText="Action" UniqueName="Action"
+                    ItemStyle-Width="120px" HeaderStyle-Width="120px">
                     <ItemTemplate>
                         <asp:LinkButton ID="btnDetail" runat="server" Text="Detail"
                             CommandName="detail" CommandArgument='<%# Eval("ParamedicID") %>' />
