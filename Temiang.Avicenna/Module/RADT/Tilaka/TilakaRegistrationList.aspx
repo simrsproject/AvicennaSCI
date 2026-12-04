@@ -128,8 +128,12 @@
         OnNeedDataSource="grdList_NeedDataSource" OnItemCommand="grdList_ItemCommand">
         <MasterTableView DataKeyNames="ParamedicID" ClientDataKeyNames="ParamedicID" AutoGenerateColumns="false">
             <Columns>
-                <telerik:GridBoundColumn DataField="ParamedicID" HeaderText="ID" UniqueName="ParamedicID" />
-                <telerik:GridBoundColumn DataField="ParamedicName" HeaderText="Dokter" UniqueName="ParamedicName" />
+                <telerik:GridTemplateColumn HeaderText="Dokter (ID/Nama)" UniqueName="Paramedic">
+                    <ItemTemplate>
+                        <asp:Label ID="lblParamedic" runat="server"
+                            Text='<%# GetParamedicDisplay(Eval("ParamedicID"), Eval("ParamedicName")) %>' />
+                    </ItemTemplate>
+                </telerik:GridTemplateColumn>
                 <telerik:GridBoundColumn DataField="NamaKTP" HeaderText="Nama KTP" UniqueName="NamaKTP" />
                 <telerik:GridBoundColumn DataField="Email" HeaderText="Email" UniqueName="Email" />
                 <telerik:GridTemplateColumn HeaderText="Sertifikat Status" UniqueName="StatusText">

@@ -189,6 +189,17 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             return value.Substring(0, maxLength);
         }
 
+        protected static string GetParamedicDisplay(object paramedicId, object paramedicName)
+        {
+            var id = Convert.ToString(paramedicId);
+            var name = Convert.ToString(paramedicName);
+
+            if (string.IsNullOrWhiteSpace(id)) return name;
+            if (string.IsNullOrWhiteSpace(name)) return id;
+
+            return id + " - " + name;
+        }
+
         private DataTable GetList()
         {
             var query = new ParamedicQuery("a");

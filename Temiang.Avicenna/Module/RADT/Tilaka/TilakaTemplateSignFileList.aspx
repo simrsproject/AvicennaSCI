@@ -53,8 +53,12 @@
         <MasterTableView DataKeyNames="TemplateSignFileID" AutoGenerateColumns="false">
             <Columns>
                 <telerik:GridBoundColumn DataField="TemplateNo" HeaderText="Template No" UniqueName="TemplateNo" />
-                <telerik:GridBoundColumn DataField="ParamedicID" HeaderText="ID Dokter" UniqueName="ParamedicID" />
-                <telerik:GridBoundColumn DataField="ParamedicName" HeaderText="Nama Dokter" UniqueName="ParamedicName" />
+                <telerik:GridTemplateColumn HeaderText="Dokter (ID/Nama)" UniqueName="Paramedic">
+                    <ItemTemplate>
+                        <asp:Label ID="lblParamedic" runat="server"
+                            Text='<%# GetParamedicDisplay(Eval("ParamedicID"), Eval("ParamedicName")) %>' />
+                    </ItemTemplate>
+                </telerik:GridTemplateColumn>
                 <telerik:GridBoundColumn DataField="FileName" HeaderText="File" UniqueName="FileName" />
                 <telerik:GridCheckBoxColumn DataField="IsDefault" HeaderText="Default" UniqueName="IsDefault" />
                 <telerik:GridCheckBoxColumn DataField="IsActive" HeaderText="Active" UniqueName="IsActive" />
