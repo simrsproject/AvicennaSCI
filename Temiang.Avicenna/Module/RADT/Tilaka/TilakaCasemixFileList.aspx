@@ -121,8 +121,12 @@
                             Visible='<%# !string.IsNullOrWhiteSpace(Convert.ToString(Eval("RegistrationNo"))) %>' />
                     </ItemTemplate>
                 </telerik:GridTemplateColumn>
-                <telerik:GridBoundColumn DataField="ParamedicID" HeaderText="ID Dokter" UniqueName="ParamedicID" />
-                <telerik:GridBoundColumn DataField="ParamedicName" HeaderText="Nama Dokter" UniqueName="ParamedicName" />
+                <telerik:GridTemplateColumn HeaderText="Dokter (ID/Nama)" UniqueName="Paramedic">
+                    <ItemTemplate>
+                        <asp:Label ID="lblParamedic" runat="server"
+                            Text='<%# GetParamedicDisplay(Eval("ParamedicID"), Eval("ParamedicName")) %>' />
+                    </ItemTemplate>
+                </telerik:GridTemplateColumn>
                 <telerik:GridBoundColumn DataField="FileName" HeaderText="File Name" UniqueName="FileName" />
                 <telerik:GridBoundColumn DataField="FilePath" HeaderText="File Path" UniqueName="FilePath" />
                 <telerik:GridBoundColumn DataField="DownloadPath" HeaderText="Signed File Path" UniqueName="DownloadPath" />

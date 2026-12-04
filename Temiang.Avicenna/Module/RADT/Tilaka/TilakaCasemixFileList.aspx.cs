@@ -182,6 +182,17 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 : "TilakaSignedFileHandler.ashx?id=" + Uri.EscapeDataString(id);
         }
 
+        protected static string GetParamedicDisplay(object paramedicId, object paramedicName)
+        {
+            var id = Convert.ToString(paramedicId);
+            var name = Convert.ToString(paramedicName);
+
+            if (string.IsNullOrWhiteSpace(id)) return name;
+            if (string.IsNullOrWhiteSpace(name)) return id;
+
+            return id + " - " + name;
+        }
+
         protected string GetCasemixDetailUrl(object registrationNo)
         {
             var regNo = Convert.ToString(registrationNo);
