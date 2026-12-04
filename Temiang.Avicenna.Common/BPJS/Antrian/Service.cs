@@ -345,6 +345,26 @@ namespace Temiang.Avicenna.Common.BPJS.Antrian
 
         public MetadataResponse UpdateWaktuAntrian(Update.WaktuAntrian.Request.Root root)
         {
+            if (root != null && root.Taskid >= 1 && root.Taskid <= 3
+                && AntrolTaskQueueService.AdmissionQueueEnabled)
+            {
+                AntrolTaskQueueService.EnqueueAdmission(root.Kodebooking, root.Taskid, root.Waktu);
+                return new MetadataResponse
+                {
+                    Metadata = new Metadata
+                    {
+                        Code = "200",
+                        Message = "Dicatat ke queue Antrol; belum merupakan konfirmasi diterima BPJS."
+                    }
+                };
+            }
+
+            return UpdateWaktuAntrianDirect(root);
+        }
+
+        // The worker sends the saved event without scheduling it again.
+        internal MetadataResponse UpdateWaktuAntrianDirect(Update.WaktuAntrian.Request.Root root)
+        {
             //var ws = new WebServiceAPILog();
             //var str = "<Params LIKE '%{\"kodebooking\":\"XXX\",\"taskid\":YYY%'>";
             //str = str.Replace("XXX", root.Kodebooking);
@@ -390,7 +410,7 @@ namespace Temiang.Avicenna.Common.BPJS.Antrian
                             Waktu = root.Waktu,
                             Jenisresep = root.Jenisresep
                         };
-                        return UpdateWaktuAntrian(param);
+                        return UpdateWaktuAntrianDirect(param);
                     }
                 }
                 return metadata;

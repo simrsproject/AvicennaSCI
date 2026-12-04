@@ -520,7 +520,8 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.Antrol
             var waktu = txtTanggal.SelectedDate.Value.Add(txtJam.SelectedTime.Value);
 
             var taskId = cboTaskId.SelectedValue.ToInt();
-            if (AntrolTaskQueueProcessor.QueueEnabled && taskId >= 2 && taskId <= 7)
+            if (AntrolTaskQueueProcessor.QueueEnabled && taskId <= 7
+                && (taskId >= 2 || (taskId == 1 && Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled)))
             {
                 string message;
                 try

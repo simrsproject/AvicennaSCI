@@ -18,9 +18,31 @@ public static class AntrolTaskQueueService
         }
     }
 
+    public static bool AdmissionQueueEnabled
+    {
+        get
+        {
+            return string.Equals(System.Configuration.ConfigurationManager.AppSettings["BpjsAntrolAdmissionQueueEnabled"], "true", StringComparison.OrdinalIgnoreCase)
+                && QueueEnabled;
+        }
+    }
+
+    public static void EnqueueAdmission(string booking, int task, long eventMs)
+    {
+        if (string.IsNullOrWhiteSpace(booking) || booking.Trim().Length > 50
+            || task < 1 || task > 3 || eventMs <= 0)
+            throw new ArgumentException("Data task admisi tidak valid.");
+
+        var parameters = new esParameters();
+        parameters.Add("Booking", booking.Trim(), esParameterDirection.Input, System.Data.DbType.String, 50);
+        parameters.Add("TaskId", task, esParameterDirection.Input, System.Data.DbType.Int32, 0);
+        parameters.Add("EventMs", eventMs, esParameterDirection.Input, System.Data.DbType.Int64, 0);
+        new Temiang.Dal.Core.esUtility().ExecuteNonQuery("dbo", "BpjsAntrolEnqueueAdmission", parameters);
+    }
+
     public static string ScheduleManualTask(string booking, int task, long eventMs)
     {
-        if (string.IsNullOrWhiteSpace(booking) || booking.Trim().Length > 50 || task < 2 || task > 7 || eventMs <= 0)
+        if (string.IsNullOrWhiteSpace(booking) || booking.Trim().Length > 50 || task < 1 || task > 7 || eventMs <= 0)
             throw new ArgumentException("Data task tidak valid.");
 
         var info = esConfigSettings.ConnectionInfo;
@@ -138,6 +160,32 @@ public static class AntrolTaskQueueService
         }
     }
 
+    private static string HistoryStatus(int task, System.Collections.Generic.IEnumerable<int> ids)
+    {
+        if (ids.Contains(task)) return "Sent";
+        if (ids.Contains(99) || (task <= 2 && ids.Any(id => id > task && id <= 7)))
+            return "Skipped";
+        return null;
+    }
+
+    private static bool AdmissionTimeIsOutOfOrder(SqlConnection db, string booking, int task, long time)
+    {
+        using (var cmd = Command(db, @"SELECT COUNT(*) FROM dbo.BpjsAntrolTaskQueue
+            WHERE Booking=@b AND TaskId BETWEEN 1 AND 7
+            AND ((TaskId<@t AND EventMs>@time) OR (TaskId>@t AND EventMs<@time))", booking, task))
+        {
+            cmd.Parameters.Add("@time", System.Data.SqlDbType.BigInt).Value = time;
+            return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+        }
+    }
+
+    private static bool HasQueuedTaskOne(SqlConnection db, string booking)
+    {
+        using (var cmd = Command(db, @"SELECT COUNT(*) FROM dbo.BpjsAntrolTaskQueue
+            WHERE Booking=@b AND TaskId=@t", booking, 1))
+            return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+    }
+
     private static bool ProcessOne(SqlConnection db, string bookingFilter)
     {
         string booking;
@@ -146,8 +194,8 @@ public static class AntrolTaskQueueService
         using (var cmd = new SqlCommand(@";WITH work AS (
             SELECT TOP(1) q.* FROM dbo.BpjsAntrolTaskQueue q
             WHERE Status='Pending' AND DueUtc<=SYSUTCDATETIME() AND (@booking IS NULL OR Booking=@booking)
-            AND (TaskId=2 OR NOT EXISTS (SELECT 1 FROM dbo.BpjsAntrolTaskQueue p
-                WHERE p.Booking=q.Booking AND p.TaskId<q.TaskId AND p.Status NOT IN ('Sent','Skipped')))
+            AND NOT EXISTS (SELECT 1 FROM dbo.BpjsAntrolTaskQueue p
+                WHERE p.Booking=q.Booking AND p.TaskId<q.TaskId AND p.Status NOT IN ('Sent','Skipped'))
             ORDER BY DueUtc, Booking, TaskId)
             UPDATE work SET Attempts=Attempts+1, DueUtc=DATEADD(minute,5,SYSUTCDATETIME())
             OUTPUT inserted.Booking,inserted.TaskId,inserted.EventMs,inserted.Attempts;", db))
@@ -165,7 +213,7 @@ public static class AntrolTaskQueueService
             var history = new BpjsAntrian.Service().GetListWaktuTaskId(
                 new BpjsAntrian.List.TaskId.Request.Root { Kodebooking=booking }, 10000);
             bool confirmedEmpty = false;
-            if (task == 3 && Convert.ToString(history?.Metadata?.Code) == "204"
+            if (task <= 3 && Convert.ToString(history?.Metadata?.Code) == "204"
                 && (history.Response == null || !history.Response.Any()))
             {
                 var registration = new BpjsAntrian.Service().GetAntreanPerKodeBooking(booking);
@@ -179,10 +227,15 @@ public static class AntrolTaskQueueService
                     + (history == null || history.Metadata == null ? "Respons kosong" : history.Metadata.Message));
             var ids = confirmedEmpty ? new System.Collections.Generic.List<int>()
                 : history.Response.Where(x => x != null).Select(x => x.Taskid).ToList();
-            if (ids.Contains(task))
+            var historyStatus = HistoryStatus(task, ids);
+            if (historyStatus == "Sent")
                 Finish(db, booking, task, "Sent", "Terkonfirmasi dari riwayat");
-            else if (ids.Contains(99) || (task == 2 && ids.Contains(3)))
-                Finish(db, booking, task, "Skipped", "Booking batal atau task 3 sudah ada");
+            else if (historyStatus == "Skipped")
+                Finish(db, booking, task, "Skipped", "Booking batal atau tahap admisi sudah terlewati di BPJS");
+            else if (task <= 2 && AdmissionTimeIsOutOfOrder(db, booking, task, time))
+                Finish(db, booking, task, "Review", "Urutan waktu admisi tidak sesuai dengan waktu task lain di queue. Periksa waktu kejadian asli.");
+            else if (task == 2 && !ids.Contains(1) && HasQueuedTaskOne(db, booking))
+                Finish(db, booking, task, attempts >= 5 ? "Review" : "Pending", "Menunggu task 1 terlihat di riwayat BPJS");
             else if (task >= 4 && !ids.Contains(task - 1))
                 Finish(db, booking, task, attempts >= 5 ? "Review" : "Pending", "Menunggu task " + (task - 1));
             else if (task == 3 && ids.Contains(1) && !ids.Contains(2))
@@ -196,7 +249,7 @@ public static class AntrolTaskQueueService
             }
             else
             {
-                var result = new BpjsAntrian.Service().UpdateWaktuAntrian(
+                var result = new BpjsAntrian.Service().UpdateWaktuAntrianDirect(
                     new BpjsAntrian.Update.WaktuAntrian.Request.Root { Kodebooking=booking, Taskid=task, Waktu=time });
                 if (result == null || result.Metadata == null)
                     throw new InvalidOperationException("Respons pengiriman kosong");

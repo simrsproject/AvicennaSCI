@@ -4726,7 +4726,7 @@ namespace Temiang.Avicenna.Bridging.Controllers
                     Totalms = 0
                 };
                 var svc1 = new Common.BPJS.Antrian.Service();
-                var response1 = svc1.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(log.Params));
+                var response1 = svc1.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(logTask.Params));
                 logTask.Response = JsonConvert.SerializeObject(response1);
                 logTask.Save();
 
@@ -4739,11 +4739,11 @@ namespace Temiang.Avicenna.Bridging.Controllers
                     {
                         Kodebooking = appt.AppointmentNo,
                         Taskid = 2,
-                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(3).ToUnixTimeMilliseconds())
+                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled ? 0 : 3).ToUnixTimeMilliseconds())
                     })
                 };
                 svc1 = new Common.BPJS.Antrian.Service();
-                var response2 = svc1.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(log.Params));
+                var response2 = svc1.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(logTask.Params));
                 logTask.Response = JsonConvert.SerializeObject(response2);
                 logTask.Save();
 
@@ -6413,7 +6413,7 @@ namespace Temiang.Avicenna.Bridging.Controllers
                             {
                                 Kodebooking = appt.AppointmentNo,
                                 Taskid = 1,
-                                Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(3).ToUnixTimeMilliseconds())
+                                Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled ? 0 : 3).ToUnixTimeMilliseconds())
                             }),
                             Response = string.Empty,
                             Totalms = 0
@@ -6431,7 +6431,7 @@ namespace Temiang.Avicenna.Bridging.Controllers
                         {
                             Kodebooking = appt.AppointmentNo,
                             Taskid = 2,
-                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(3).ToUnixTimeMilliseconds())
+                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled ? 0 : 3).ToUnixTimeMilliseconds())
                         });
 
                         svcAntrol = new Common.BPJS.Antrian.Service();
