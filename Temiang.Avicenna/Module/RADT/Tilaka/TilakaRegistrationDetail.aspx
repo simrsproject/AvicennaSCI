@@ -46,7 +46,7 @@
     </telerik:RadCodeBlock>
 
     <telerik:RadWindow ID="winConsent" runat="server" Animation="None"
-        Behavior="Close,Move,Resize" Width="800px" Height="600px"
+        Behavior="Move,Resize" Width="960px" Height="720px"
         Modal="true" VisibleStatusbar="False" Title="Persetujuan Tilaka"
         NavigateUrl="TilakaConsentHandler.ashx" />
 
