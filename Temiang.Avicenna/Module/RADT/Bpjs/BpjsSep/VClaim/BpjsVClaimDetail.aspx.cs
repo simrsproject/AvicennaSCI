@@ -3292,9 +3292,8 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.VClaim
                         if (riwayat.Response.Histori != null)
                         {
                             var histori = riwayat.Response.Histori
-                                .OrderByDescending(t => ParseBpjsDate(t.TglSep))
-                                .ThenBy(t => string.IsNullOrWhiteSpace(t.Poli) ? 0 : 1)
-                                .ThenByDescending(t => t.NoSep)
+                                .OrderByDescending(t => t.NoSep)
+                                .ThenByDescending(t => ParseBpjsDate(t.TglSep))
                                 .ToList();
                             var list = histori.ToDataTable<Common.BPJS.VClaim.v11.Monitoring.HistoriPelayananPeserta.Histori>();
                             grdList.DataSource = list;
