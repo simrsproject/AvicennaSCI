@@ -2528,26 +2528,29 @@ namespace Temiang.Avicenna.Bridging.Controllers
                                 task.Response = JsonConvert.SerializeObject(responseTask1);
                                 task.Save();
 
-                                task = new WebServiceAPILog
+                                if (!Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled)
                                 {
-                                    DateRequest = DateTime.Now,
-                                    IPAddress = "10.200.200.188",
-                                    UrlAddress = "TambahAntrean",
-                                    Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                                    task = new WebServiceAPILog
                                     {
-                                        Kodebooking = antrean.AppointmentNo,
-                                        Taskid = 2,
-                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
-                                    }),
-                                    Response = string.Empty,
-                                    Totalms = 0
-                                };
+                                        DateRequest = DateTime.Now,
+                                        IPAddress = "10.200.200.188",
+                                        UrlAddress = "TambahAntrean",
+                                        Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                                        {
+                                            Kodebooking = antrean.AppointmentNo,
+                                            Taskid = 2,
+                                            Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
+                                        }),
+                                        Response = string.Empty,
+                                        Totalms = 0
+                                    };
 
-                                svc = new Common.BPJS.Antrian.Service();
-                                var responseTask2 = svc.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(task.Params));
+                                    svc = new Common.BPJS.Antrian.Service();
+                                    var responseTask2 = svc.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(task.Params));
 
-                                task.Response = JsonConvert.SerializeObject(responseTask2);
-                                task.Save();
+                                    task.Response = JsonConvert.SerializeObject(responseTask2);
+                                    task.Save();
+                                }
                             }
 
                             if (new string[] { "RSIMT", "RSEE" }.Contains(AppSession.Parameter.HealthcareInitial))
@@ -3021,25 +3024,29 @@ namespace Temiang.Avicenna.Bridging.Controllers
 
                 //var waktu = DateTimeOffset.FromUnixTimeMilliseconds(param.Waktu).UtcDateTime;
 
-                log = new WebServiceAPILog
+                // A patient sent to the registration desk has not started admission service.
+                if (!Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled)
                 {
-                    DateRequest = DateTime.Now,
-                    IPAddress = "10.200.200.188",
-                    UrlAddress = "CheckIn",
-                    Params = JsonConvert.SerializeObject(param),
-                    Response = string.Empty,
-                    Totalms = 0
-                };
-                svc = new Common.BPJS.Antrian.Service();
-                response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
-                {
-                    Kodebooking = param.Kodebooking,
-                    Taskid = 2,
-                    Waktu = param.Waktu
-                });
+                    log = new WebServiceAPILog
+                    {
+                        DateRequest = DateTime.Now,
+                        IPAddress = "10.200.200.188",
+                        UrlAddress = "CheckIn",
+                        Params = JsonConvert.SerializeObject(param),
+                        Response = string.Empty,
+                        Totalms = 0
+                    };
+                    svc = new Common.BPJS.Antrian.Service();
+                    response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                    {
+                        Kodebooking = param.Kodebooking,
+                        Taskid = 2,
+                        Waktu = param.Waktu
+                    });
 
-                log.Response = JsonConvert.SerializeObject(response);
-                log.Save();
+                    log.Response = JsonConvert.SerializeObject(response);
+                    log.Save();
+                }
             }
 
             //if (response.Metadata.IsAntrolValid)
@@ -4730,22 +4737,26 @@ namespace Temiang.Avicenna.Bridging.Controllers
                 logTask.Response = JsonConvert.SerializeObject(response1);
                 logTask.Save();
 
-                logTask = new WebServiceAPILog
+                // A patient sent to the registration desk has not started admission service.
+                if (!Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled)
                 {
-                    DateRequest = DateTime.Now,
-                    IPAddress = "antrol",
-                    UrlAddress = "SelfChechkIn",
-                    Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                    logTask = new WebServiceAPILog
                     {
-                        Kodebooking = appt.AppointmentNo,
-                        Taskid = 2,
-                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled ? 0 : 3).ToUnixTimeMilliseconds())
-                    })
-                };
-                svc1 = new Common.BPJS.Antrian.Service();
-                var response2 = svc1.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(logTask.Params));
-                logTask.Response = JsonConvert.SerializeObject(response2);
-                logTask.Save();
+                        DateRequest = DateTime.Now,
+                        IPAddress = "antrol",
+                        UrlAddress = "SelfChechkIn",
+                        Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                        {
+                            Kodebooking = appt.AppointmentNo,
+                            Taskid = 2,
+                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled ? 0 : 3).ToUnixTimeMilliseconds())
+                        })
+                    };
+                    svc1 = new Common.BPJS.Antrian.Service();
+                    var response2 = svc1.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(logTask.Params));
+                    logTask.Response = JsonConvert.SerializeObject(response2);
+                    logTask.Save();
+                }
 
                 log.Response = JsonConvert.SerializeObject(new
                 {
@@ -6423,21 +6434,25 @@ namespace Temiang.Avicenna.Bridging.Controllers
                         logTask.Response = JsonConvert.SerializeObject(responseAntrol);
                         logTask.Save();
 
-                        logTask = new WebServiceAPILog();
-                        logTask.DateRequest = DateTime.Now;
-                        logTask.IPAddress = "antrol";
-                        logTask.UrlAddress = "SelfChechkIn";
-                        logTask.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                        // A patient sent to the registration desk has not started admission service.
+                        if (!Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled)
                         {
-                            Kodebooking = appt.AppointmentNo,
-                            Taskid = 2,
-                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled ? 0 : 3).ToUnixTimeMilliseconds())
-                        });
+                            logTask = new WebServiceAPILog();
+                            logTask.DateRequest = DateTime.Now;
+                            logTask.IPAddress = "antrol";
+                            logTask.UrlAddress = "SelfChechkIn";
+                            logTask.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                            {
+                                Kodebooking = appt.AppointmentNo,
+                                Taskid = 2,
+                                Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled ? 0 : 3).ToUnixTimeMilliseconds())
+                            });
 
-                        svcAntrol = new Common.BPJS.Antrian.Service();
-                        responseAntrol = svcAntrol.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(logTask.Params));
-                        logTask.Response = JsonConvert.SerializeObject(responseAntrol);
-                        logTask.Save();
+                            svcAntrol = new Common.BPJS.Antrian.Service();
+                            responseAntrol = svcAntrol.UpdateWaktuAntrian(JsonConvert.DeserializeObject<Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root>(logTask.Params));
+                            logTask.Response = JsonConvert.SerializeObject(responseAntrol);
+                            logTask.Save();
+                        }
 
                         log.Response = JsonConvert.SerializeObject(new
                         {
