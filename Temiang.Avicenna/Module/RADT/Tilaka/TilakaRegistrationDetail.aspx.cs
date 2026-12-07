@@ -322,7 +322,7 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 IsLatest = true,
                 RegistrationRequestID = uuid.Data[0],
                 RequestType = TilakaConstant.RequestType.ReEnroll,
-                DateExpire = DateTime.Now.AddDays(3),
+                DateExpire = DateTime.Now.AddMinutes(config.RegistrationExpireMinutes),
                 RegistrationState = TilakaRegistrationState.UuidTerbit,
                 RegisteredName = paramedic.NamaKTP,
                 RegisteredNIK = paramedic.Ssn,
@@ -443,7 +443,7 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 IsLatest = true,
                 RegistrationRequestID = uuid.Data[0],
                 RequestType = TilakaConstant.RequestType.Register,
-                DateExpire = DateTime.Now.AddDays(config.RegistrationExpireDays),
+                DateExpire = DateTime.Now.AddMinutes(config.RegistrationExpireMinutes),
                 RegistrationState = TilakaRegistrationState.UuidTerbit,
                 KtpFilePath = ktpPath,
                 KtpFileName = ktpFileName,
@@ -524,7 +524,7 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             }
 
             if (!record.DateExpire.HasValue)
-                record.DateExpire = DateTime.Now.AddDays(config.RegistrationExpireDays);
+                record.DateExpire = DateTime.Now.AddMinutes(config.RegistrationExpireMinutes);
 
             var consentTimestamp = record.ConsentTimestamp ?? DateTime.Now;
             var request = new RegisterForKycCheckRequest
@@ -593,6 +593,9 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                     : message);
                 return;
             }
+
+            if (!record.DateExpire.HasValue)
+                record.DateExpire = DateTime.Now.AddMinutes(config.RegistrationExpireMinutes);
 
             record.RegistrationDateTime = DateTime.Now;
             record.RegistrationState = TilakaRegistrationState.MenungguKyc;

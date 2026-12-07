@@ -10,6 +10,8 @@ namespace Temiang.Avicenna.Common.Tilaka
     public class TilakaConfig
     {
         public const string DefaultBaseUrl = "https://sb-api.tilaka.id";
+        public const int DefaultRegistrationExpireMinutes = 7 * 24 * 60;
+        public const int MaxRegistrationExpireMinutes = 7 * 24 * 60;
 
         public string BaseUrl { get; set; }
         public string AuthBaseUrl { get; set; }
@@ -21,7 +23,7 @@ namespace Temiang.Avicenna.Common.Tilaka
         public int TimeoutSeconds { get; set; }
         public bool IsLogEnabled { get; set; }
         public int CallbackToleranceMinutes { get; set; }
-        public int RegistrationExpireDays { get; set; }
+        public int RegistrationExpireMinutes { get; set; }
         public string ConsentTextFile { get; set; }
         public string ConsentVersion { get; set; }
         public string UploadKtpPath { get; set; }
@@ -48,6 +50,14 @@ namespace Temiang.Avicenna.Common.Tilaka
             get { return string.Equals(ChannelType, "Company", StringComparison.OrdinalIgnoreCase); }
         }
 
+        public static int NormalizeRegistrationExpireMinutes(int value)
+        {
+            if (value <= 0) return DefaultRegistrationExpireMinutes;
+            return value > MaxRegistrationExpireMinutes
+                ? MaxRegistrationExpireMinutes
+                : value;
+        }
+
         public TilakaConfig()
         {
             BaseUrl = GetString("TilakaBaseUrl", DefaultBaseUrl).TrimEnd('/');
@@ -60,8 +70,8 @@ namespace Temiang.Avicenna.Common.Tilaka
             TimeoutSeconds = GetInt("TilakaTimeoutSeconds", 60);
             IsLogEnabled = GetBool("TilakaIsLogEnabled", true);
             CallbackToleranceMinutes = GetInt("TilakaCallbackToleranceMinutes", 5);
-            RegistrationExpireDays = GetInt("TilakaRegistrationExpireDays", 7);
-            if (RegistrationExpireDays > 7) RegistrationExpireDays = 7;
+            RegistrationExpireMinutes = NormalizeRegistrationExpireMinutes(
+                GetInt("TilakaRegistrationExpireMinutes", DefaultRegistrationExpireMinutes));
             ConsentTextFile = GetString("TilakaConsentTextFile", string.Empty);
             ConsentVersion = GetString("TilakaConsentVersion", string.Empty);
             UploadKtpPath = GetString("TilakaUploadKTPImage", string.Empty);

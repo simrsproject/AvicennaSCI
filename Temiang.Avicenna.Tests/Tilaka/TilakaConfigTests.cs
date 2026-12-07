@@ -110,5 +110,28 @@ namespace Temiang.Avicenna.Tests.Tilaka
             var config = new TilakaConfig { ChannelType = "Company" };
             Assert.IsTrue(config.IsCompanyChannel);
         }
+
+        [TestMethod]
+        public void RegistrationExpireMinutes_ThreeMinutes_IsAllowed()
+        {
+            Assert.AreEqual(3, TilakaConfig.NormalizeRegistrationExpireMinutes(3));
+        }
+
+        [TestMethod]
+        public void RegistrationExpireMinutes_NonPositive_UsesDefault()
+        {
+            Assert.AreEqual(TilakaConfig.DefaultRegistrationExpireMinutes,
+                TilakaConfig.NormalizeRegistrationExpireMinutes(0));
+            Assert.AreEqual(TilakaConfig.DefaultRegistrationExpireMinutes,
+                TilakaConfig.NormalizeRegistrationExpireMinutes(-5));
+        }
+
+        [TestMethod]
+        public void RegistrationExpireMinutes_AboveMax_CapsToMax()
+        {
+            Assert.AreEqual(TilakaConfig.MaxRegistrationExpireMinutes,
+                TilakaConfig.NormalizeRegistrationExpireMinutes(
+                    TilakaConfig.MaxRegistrationExpireMinutes + 1));
+        }
     }
 }
