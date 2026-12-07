@@ -195,19 +195,36 @@ namespace Temiang.Avicenna.Module.RADT.Emr
             }
 
             // Hardcode show Approve Menu for casemix
+            // Approval & UnApproval Menu for Casemix
             if (IsCallFromCaseMix)
             {
                 var isApproved = false;
                 var mdsCmx = new MedicalDischargeSummaryCmx();
+
                 if (mdsCmx.LoadByPrimaryKey(RegistrationNo))
                     isApproved = mdsCmx.IsApproved ?? false;
 
+                bool isApprovalAble =
+                    UserAccess.IsProgramApprovalAble &&
+                    UserAccess.IsApprovalAble;
+
+                bool isUnApprovalAble =
+                    UserAccess.IsProgramUnApprovalAble &&
+                    UserAccess.IsUnApprovalAble;
+
+                // Approval
                 ToolBarMenuApproval.Visible = !isApproved;
-                ToolBarMenuApproval.Enabled = !isApproved && DataModeCurrent == AppEnum.DataMode.Read;
+                ToolBarMenuApproval.Enabled =
+                    !isApproved &&
+                    DataModeCurrent == AppEnum.DataMode.Read &&
+                    isApprovalAble;
 
+                // UnApproval
                 ToolBarMenuUnApproval.Visible = isApproved;
-                ToolBarMenuUnApproval.Enabled = isApproved && DataModeCurrent == AppEnum.DataMode.Read;
-
+                ToolBarMenuUnApproval.Enabled =
+                    isApproved &&
+                    DataModeCurrent == AppEnum.DataMode.Read &&
+                    isUnApprovalAble;
             }
         }
 
@@ -1596,6 +1613,17 @@ namespace Temiang.Avicenna.Module.RADT.Emr
         {
             if (IsCallFromCaseMix)
             {
+                bool isApprovalAble =
+                   UserAccess.IsProgramApprovalAble &&
+                   UserAccess.IsApprovalAble;
+
+                if (!isApprovalAble)
+                {
+                    args.IsCancel = true;
+                    args.MessageText = "You do not have permission to perform this action.";
+                    return;
+                }
+
                 var mdsCmx = new MedicalDischargeSummaryCmx();
                 if (mdsCmx.LoadByPrimaryKey(RegistrationNo))
                 {

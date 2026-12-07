@@ -54,141 +54,144 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            if (IsPostBack) return;
-            this.DataBind();
-
-            txtRegistrationNo.Text = Request.QueryString["regno"];
-            cboFilterByApprovalStatus.SelectedIndex = Request.QueryString["appst"] == string.Empty ? 0 : 1;
-            cboFilterApprovalBloodRequest.SelectedIndex = Request.QueryString["appst"] == string.Empty ? 0 : 1;
-            string tab = Request.QueryString["tab"];
-
-            var reg = new Registration();
-            if (reg.LoadByPrimaryKey(txtRegistrationNo.Text))
+            if (!IsPostBack)
             {
-                txtNoBpjs.Text = reg.GuarantorCardNo;
-                txtSepNo.Text = reg.BpjsSepNo;
+                this.DataBind();
 
-                var pat = new Patient();
-                pat.LoadByPrimaryKey(reg.str.PatientID);
-                txtMedicalNo.Text = pat.MedicalNo;
-                var std = new AppStandardReferenceItem();
-                txtSalutation.Text = std.LoadByPrimaryKey("Salutation", pat.SRSalutation) ? std.ItemName : string.Empty;
-                txtPatientName.Text = pat.PatientName;
-                txtPlaceDOB.Text = pat.CityOfBirth;
-                txtDateOfBirth.SelectedDate = pat.DateOfBirth;
-                txtGender.Text = pat.Sex;
-                txtAgeInYear.Text = Convert.ToString(reg.AgeInYear);
-                txtAgeInMonth.Text = Convert.ToString(reg.AgeInMonth);
-                txtAgeInDay.Text = Convert.ToString(reg.AgeInDay);
+                txtRegistrationNo.Text = Request.QueryString["regno"];
+                cboFilterByApprovalStatus.SelectedIndex = Request.QueryString["appst"] == string.Empty ? 0 : 1;
+                cboFilterApprovalBloodRequest.SelectedIndex = Request.QueryString["appst"] == string.Empty ? 0 : 1;
+                string tab = Request.QueryString["tab"];
 
-                var unit = new ServiceUnit();
-                unit.LoadByPrimaryKey(reg.ServiceUnitID);
-                txtServiceUnitID.Text = unit.ServiceUnitID;
-                lblServiceUnitName.Text = unit.ServiceUnitName;
-
-                var room = new ServiceRoom();
-                room.LoadByPrimaryKey(reg.RoomID);
-                txtRoomID.Text = room.RoomID;
-                lblRoomName.Text = room.RoomName;
-
-                var cls = new Class();
-                cls.LoadByPrimaryKey(reg.ChargeClassID);
-                txtClassID.Text = cls.ClassID;
-                lblClassName.Text = cls.ClassName;
-
-                cls = new Class();
-                cls.LoadByPrimaryKey(reg.CoverageClassID);
-                txtCoverageClass.Text = cls.ClassID;
-                lblCoverageClassName.Text = cls.ClassName;
-
-                txtBedID.Text = reg.BedID;
-
-                var par = new Paramedic();
-                par.LoadByPrimaryKey(reg.ParamedicID);
-                txtParamedicID.Text = par.ParamedicID;
-                lblParamedicName.Text = par.ParamedicName;
-
-                var guar = new Guarantor();
-                guar.LoadByPrimaryKey((string.IsNullOrEmpty(pat.str.MemberID) ? reg.GuarantorID : pat.MemberID));
-                txtGuarantorID.Text = guar.GuarantorID;
-                lblGuarantorName.Text = guar.GuarantorName;
-
-                var x = reg.DischargeDate != null ? reg.DischargeDate.Value.Date : (new DateTime()).NowAtSqlServer().Date;
-                var y = reg.RegistrationDate.Value.Date;
-                txtLengthOfStay.Value = (x - y).TotalDays == 0 ? 1 : (x - y).TotalDays + 1;
-
-                PopulatePatientImage(pat.PatientID);
-
-                var ncc = new NccInacbg();
-                if (ncc.LoadByPrimaryKey(txtRegistrationNo.Text))
+                var reg = new Registration();
+                if (reg.LoadByPrimaryKey(txtRegistrationNo.Text))
                 {
-                    lblCoverageEklaim.Text = (ncc.CoverageAmount ?? 0).ToString("N2");
-                    if (Helper.IsInacbgIntegration && AppSession.Parameter.IsiDRGIntegration)
-                    {
-                        var svc = new Common.Inacbg.v510.Service();
-                        var response = svc.GetDetail(new Common.Inacbg.v510.Claim.Get.GetDetail.Data() { nomor_sep = txtSepNo.Text });
-                        if (response.Metadata.IsValid)
-                        {
-                            lblStatusEklaim.Text = response.DataResponse?.Data?.KlaimStatusCd ?? string.Empty;
-                            lblStatusKemenkes.Text = response.DataResponse?.Data?.KemenkesDcStatusCd ?? string.Empty;
-                            lblCoverageEklaim.Text = (ncc?.CoverageAmount ?? 0).ToString("N2");
-                            lblGroupCode.Text = response?.DataResponse?.Data?.Grouper?.ResponseInacbg?.Cbg?.Code ?? string.Empty;
-                            lblGroupDesc.Text = response?.DataResponse?.Data?.Grouper?.ResponseInacbg?.Cbg?.Description ?? string.Empty;
-                            var culture = new System.Globalization.CultureInfo("id-ID");
-                            if (decimal.TryParse(response?.DataResponse?.Data?.Grouper?.ResponseInacbg?.Tariff, out decimal tarif))
-                            {
-                                lblGroupTarif.Text = $"Rp {tarif.ToString("N0", culture)}";
-                            }
-                            else
-                            {
-                                lblGroupTarif.Text = "Rp 0";
-                            }
+                    txtNoBpjs.Text = reg.GuarantorCardNo;
+                    txtSepNo.Text = reg.BpjsSepNo;
 
-                            lblMdc.Text = $"{response?.DataResponse?.Data?.Grouper?.ResponseIdrg?.mdc_description} - " + $"{response?.DataResponse?.Data?.Grouper?.ResponseIdrg?.mdc_number}";
-                            lblDrg.Text = $"{response?.DataResponse?.Data?.Grouper?.ResponseIdrg?.drg_description} - " + $"{response?.DataResponse?.Data?.Grouper?.ResponseIdrg?.drg_code}";
-                            lblIdrgStatus.Text = response?.DataResponse?.Data?.KlaimStatusCd ?? string.Empty;
+                    var pat = new Patient();
+                    pat.LoadByPrimaryKey(reg.str.PatientID);
+                    txtMedicalNo.Text = pat.MedicalNo;
+                    var std = new AppStandardReferenceItem();
+                    txtSalutation.Text = std.LoadByPrimaryKey("Salutation", pat.SRSalutation) ? std.ItemName : string.Empty;
+                    txtPatientName.Text = pat.PatientName;
+                    txtPlaceDOB.Text = pat.CityOfBirth;
+                    txtDateOfBirth.SelectedDate = pat.DateOfBirth;
+                    txtGender.Text = pat.Sex;
+                    txtAgeInYear.Text = Convert.ToString(reg.AgeInYear);
+                    txtAgeInMonth.Text = Convert.ToString(reg.AgeInMonth);
+                    txtAgeInDay.Text = Convert.ToString(reg.AgeInDay);
+
+                    var unit = new ServiceUnit();
+                    unit.LoadByPrimaryKey(reg.ServiceUnitID);
+                    txtServiceUnitID.Text = unit.ServiceUnitID;
+                    lblServiceUnitName.Text = unit.ServiceUnitName;
+
+                    var room = new ServiceRoom();
+                    room.LoadByPrimaryKey(reg.RoomID);
+                    txtRoomID.Text = room.RoomID;
+                    lblRoomName.Text = room.RoomName;
+
+                    var cls = new Class();
+                    cls.LoadByPrimaryKey(reg.ChargeClassID);
+                    txtClassID.Text = cls.ClassID;
+                    lblClassName.Text = cls.ClassName;
+
+                    cls = new Class();
+                    cls.LoadByPrimaryKey(reg.CoverageClassID);
+                    txtCoverageClass.Text = cls.ClassID;
+                    lblCoverageClassName.Text = cls.ClassName;
+
+                    txtBedID.Text = reg.BedID;
+
+                    var par = new Paramedic();
+                    par.LoadByPrimaryKey(reg.ParamedicID);
+                    txtParamedicID.Text = par.ParamedicID;
+                    lblParamedicName.Text = par.ParamedicName;
+
+                    var guar = new Guarantor();
+                    guar.LoadByPrimaryKey((string.IsNullOrEmpty(pat.str.MemberID) ? reg.GuarantorID : pat.MemberID));
+                    txtGuarantorID.Text = guar.GuarantorID;
+                    lblGuarantorName.Text = guar.GuarantorName;
+
+                    var x = reg.DischargeDate != null ? reg.DischargeDate.Value.Date : (new DateTime()).NowAtSqlServer().Date;
+                    var y = reg.RegistrationDate.Value.Date;
+                    txtLengthOfStay.Value = (x - y).TotalDays == 0 ? 1 : (x - y).TotalDays + 1;
+
+                    PopulatePatientImage(pat.PatientID);
+
+                    var ncc = new NccInacbg();
+                    if (ncc.LoadByPrimaryKey(txtRegistrationNo.Text))
+                    {
+                        lblCoverageEklaim.Text = (ncc.CoverageAmount ?? 0).ToString("N2");
+                        if (Helper.IsInacbgIntegration && AppSession.Parameter.IsiDRGIntegration)
+                        {
+                            var svc = new Common.Inacbg.v510.Service();
+                            var response = svc.GetDetail(new Common.Inacbg.v510.Claim.Get.GetDetail.Data() { nomor_sep = txtSepNo.Text });
+                            if (response.Metadata.IsValid)
+                            {
+                                lblStatusEklaim.Text = response.DataResponse?.Data?.KlaimStatusCd ?? string.Empty;
+                                lblStatusKemenkes.Text = response.DataResponse?.Data?.KemenkesDcStatusCd ?? string.Empty;
+                                lblCoverageEklaim.Text = (ncc?.CoverageAmount ?? 0).ToString("N2");
+                                lblGroupCode.Text = response?.DataResponse?.Data?.Grouper?.ResponseInacbg?.Cbg?.Code ?? string.Empty;
+                                lblGroupDesc.Text = response?.DataResponse?.Data?.Grouper?.ResponseInacbg?.Cbg?.Description ?? string.Empty;
+                                var culture = new System.Globalization.CultureInfo("id-ID");
+                                if (decimal.TryParse(response?.DataResponse?.Data?.Grouper?.ResponseInacbg?.Tariff, out decimal tarif))
+                                {
+                                    lblGroupTarif.Text = $"Rp {tarif.ToString("N0", culture)}";
+                                }
+                                else
+                                {
+                                    lblGroupTarif.Text = "Rp 0";
+                                }
+
+                                lblMdc.Text = $"{response?.DataResponse?.Data?.Grouper?.ResponseIdrg?.mdc_description} - " + $"{response?.DataResponse?.Data?.Grouper?.ResponseIdrg?.mdc_number}";
+                                lblDrg.Text = $"{response?.DataResponse?.Data?.Grouper?.ResponseIdrg?.drg_description} - " + $"{response?.DataResponse?.Data?.Grouper?.ResponseIdrg?.drg_code}";
+                                lblIdrgStatus.Text = response?.DataResponse?.Data?.KlaimStatusCd ?? string.Empty;
+                            }
                         }
                     }
+                    else
+                    {
+                        lblCoverageEklaim.Text = "0.00";
+                        lblStatusEklaim.Text = "N/A";
+                        lblStatusKemenkes.Text = "N/A";
+                    }
                 }
-                else
+
+                var iic = new InvoicesItemCollection();
+                iic.Query.Where(iic.Query.RegistrationNo == txtRegistrationNo.Text);
+                iic.Query.OrderBy(iic.Query.InvoiceNo.Ascending);
+                if (iic.Query.Load())
                 {
-                    lblCoverageEklaim.Text = "0.00";
-                    lblStatusEklaim.Text = "N/A";
-                    lblStatusKemenkes.Text = "N/A";
+                    foreach (var ii in iic)
+                    {
+                        var i = new Invoices();
+                        i.LoadByPrimaryKey(ii.InvoiceNo);
+                        if (i.IsInvoicePayment ?? false) lblPaymentStatus.Text = "PAID";
+                        else lblPaymentStatus.Text = "INVOICED";
+                    }
                 }
-            }
+                else lblPaymentStatus.Text = "N/A";
 
-            var iic = new InvoicesItemCollection();
-            iic.Query.Where(iic.Query.RegistrationNo == txtRegistrationNo.Text);
-            iic.Query.OrderBy(iic.Query.InvoiceNo.Ascending);
-            if (iic.Query.Load())
-            {
-                foreach (var ii in iic)
+                if (tab == "pgDocument" && (AppParameter.GetParameterValue(AppParameter.ParameterItem.IsNewDisplayCasemixCenter) == "Yes"))
                 {
-                    var i = new Invoices();
-                    i.LoadByPrimaryKey(ii.InvoiceNo);
-                    if (i.IsInvoicePayment ?? false) lblPaymentStatus.Text = "PAID";
-                    else lblPaymentStatus.Text = "INVOICED";
+                    RadTabStrip1.SelectedIndex = 6;
+                    RadMultiPage1.SelectedIndex = 6;
                 }
+
+                PopulatePlafonBar();
+
+                InitializeCboFilterByServiceUnitID();
+                CalculateDetailTransactionByGroup();
+                PopulateEpisodeDiagnoseGrid();
+                PopulateEpisodeProcedureGrid();
+                PopulatePathwayItemGrid();
+                PopulateRegistrationGuarantorGrid();
+                PopulateCasemixCoveredRegistrationRuleItemGrid();
+                InitSendValidateButton();
+                ApplyMdsButtonAccess();
             }
-            else lblPaymentStatus.Text = "N/A";
-
-            if (tab == "pgDocument" && (AppParameter.GetParameterValue(AppParameter.ParameterItem.IsNewDisplayCasemixCenter) == "Yes"))
-            {
-                RadTabStrip1.SelectedIndex = 6; 
-                RadMultiPage1.SelectedIndex = 6; 
-            }
-
-            PopulatePlafonBar();
-
-            InitializeCboFilterByServiceUnitID();
-            CalculateDetailTransactionByGroup();
-            PopulateEpisodeDiagnoseGrid();
-            PopulateEpisodeProcedureGrid();
-            PopulatePathwayItemGrid();
-            PopulateRegistrationGuarantorGrid();
-            PopulateCasemixCoveredRegistrationRuleItemGrid();
-            InitSendValidateButton();
         }
 
         private void CalculateDetailTransactionByGroup()
@@ -2360,6 +2363,22 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
         }
         protected void btnCopyToMds_Click(object sender, EventArgs e)
         {
+            bool isEditAble =
+            UserAccess.IsProgramEditAble &&
+            UserAccess.IsEditAble;
+
+            if (!isEditAble)
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "accessDeniedCopyMds",
+                    "alert('You do not have permission to perform this action.');",
+                    true
+                );
+                return;
+            }
+
             using (var trans = new esTransactionScope())
             {
                 var medsumCmx = new MedicalDischargeSummaryCmx();
@@ -2782,8 +2801,20 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
         private void InitSendValidateButton()
         {
             var btn = RadToolBar2.FindItemByValue("sendvalidate") as RadToolBarButton;
+
+            if (btn == null) return;
+
+            bool isEditAble =
+                UserAccess.IsProgramEditAble &&
+                UserAccess.IsEditAble;
+
+            // Tombol tetap tampil, tetapi disabled jika tidak punya hak Edit
+            btn.Visible = true;
+            btn.Enabled = isEditAble;
+
             var mdsCmx = new MedicalDischargeSummaryCmx();
             mdsCmx.LoadByPrimaryKey(RegistrationNo);
+
             if (mdsCmx.IsNeedDPJPValidation == true)
             {
                 btn.Text = "Cancel DPJP Validation";
@@ -2799,20 +2830,36 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
         }
         private void HandleSendValidate(string mode)
         {
-            var btn = RadToolBar2.FindItemByValue("sendvalidate") as RadToolBarButton;
+            bool isEditAble =
+                UserAccess.IsProgramEditAble &&
+                UserAccess.IsEditAble;
 
-            bool isSend = mode == "send";
-            var reg = new Registration();
-            reg.LoadByPrimaryKey(Request.QueryString["regno"]);
-            if(reg.IsClosed == true)
+            if (!isEditAble)
             {
                 ScriptManager.RegisterStartupScript(
-                                this,
-                                GetType(),
-                                "regclosed",
-                                "alert('Registration Is Closed.');",
-                                true
-                            );
+                    this,
+                    GetType(),
+                    "accessDenied",
+                    "alert('You do not have permission to perform this action.');",
+                    true
+                );
+                return;
+            }
+
+            bool isSend = mode == "send";
+
+            var reg = new Registration();
+            reg.LoadByPrimaryKey(Request.QueryString["regno"]);
+
+            if (reg.IsClosed == true)
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "regclosed",
+                    "alert('Registration Is Closed.');",
+                    true
+                );
                 return;
             }
 
@@ -3104,6 +3151,33 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
             }
 
             //Helper.DownloadFile(Response, exportedDocument);
+        }
+
+        private void ApplyMdsButtonAccess()
+        {
+            bool isEditAble =
+                UserAccess.IsProgramEditAble &&
+                UserAccess.IsEditAble;
+
+            // Copy To MDS EMR
+            var btnCopyMds = RadToolBar2.FindItemByValue("copymds") as RadToolBarButton;
+
+            if (btnCopyMds != null)
+            {
+                btnCopyMds.Visible = true;
+                btnCopyMds.Enabled = isEditAble;
+                btnCopyMds.DisabledImageUrl = "~/Images/Toolbar/save16_d.png";
+            }
+
+            // Send MDS for DPJP Validation
+            var btnSendValidate = RadToolBar2.FindItemByValue("sendvalidate") as RadToolBarButton;
+
+            if (btnSendValidate != null)
+            {
+                btnSendValidate.Visible = true;
+                btnSendValidate.Enabled = isEditAble;
+                btnSendValidate.DisabledImageUrl = "~/Images/Toolbar/docOpen_d.png";
+            }
         }
     }
 }
