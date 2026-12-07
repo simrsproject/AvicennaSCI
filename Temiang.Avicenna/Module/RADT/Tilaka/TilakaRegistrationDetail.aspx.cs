@@ -160,13 +160,13 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
 
         private void ConfigureConsent(TilakaConfig config)
         {
-            var consentText = config.ReadConsentText();
+            var consentText = config.ConsentText;
             btnReadConsent.Visible = chkConsent.Visible
-                                     && !string.IsNullOrWhiteSpace(consentText);
+                                     && !string.IsNullOrWhiteSpace(config.TncPreview);
 
             if (string.IsNullOrWhiteSpace(consentText))
             {
-                ShowWarning("File TnC Tilaka tidak ditemukan, kosong, atau tidak dapat diakses: " + config.ConsentTextFile);
+                ShowWarning("TilakaConsentText belum diisi.");
                 pnlConsent.Visible = false;
                 if (btnDaftar.Visible)
                 {
@@ -283,9 +283,9 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             }
 
             var config = new TilakaConfig();
-            if (string.IsNullOrWhiteSpace(config.ReadConsentText()))
+            if (string.IsNullOrWhiteSpace(config.ConsentText))
             {
-                ShowWarning("File TnC Tilaka tidak ditemukan, kosong, atau tidak dapat diakses: " + config.ConsentTextFile);
+                ShowWarning("TilakaConsentText belum diisi.");
                 return;
             }
 
@@ -376,9 +376,9 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             }
 
             var config = new TilakaConfig();
-            if (string.IsNullOrWhiteSpace(config.ReadConsentText()))
+            if (string.IsNullOrWhiteSpace(config.ConsentText))
             {
-                ShowWarning("File TnC Tilaka tidak ditemukan, kosong, atau tidak dapat diakses: " + config.ConsentTextFile);
+                ShowWarning("TilakaConsentText belum diisi.");
                 return;
             }
 
@@ -501,10 +501,10 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 return;
             }
 
-            var consentText = config.ReadConsentText();
+            var consentText = config.ConsentText;
             if (string.IsNullOrWhiteSpace(consentText))
             {
-                ShowWarning("File TnC Tilaka tidak ditemukan, kosong, atau tidak dapat diakses: " + config.ConsentTextFile);
+                ShowWarning("TilakaConsentText belum diisi.");
                 return;
             }
 

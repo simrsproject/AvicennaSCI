@@ -28,16 +28,17 @@ langkah dijalankan oleh operator di server uji.
 | `TilakaTimeoutSeconds` | `60` | |
 | `TilakaIsLogEnabled` | `true` | Logging ke `WebServiceAPILog`. |
 | `TilakaCallbackToleranceMinutes` | `5` | Toleransi `x-request-timestamp`; jam server harus sinkron (NTP). |
-| `TilakaRegistrationExpireDays` | `7` | Nilai > 7 otomatis dibatasi 7. |
-| `TilakaConsentTextFile` | `C:\Tilaka\TilakaConsent.txt` | Teks TnC UTF-8; boleh path lokal, UNC, `~/`, atau URL HTTP(S). |
+| `TilakaRegistrationExpireMinutes` | `2880` | Nilai > 10080 otomatis dibatasi 10080 (7 hari); 2880 = 2 hari. |
+| `TilakaConsentText` | `saya setuju dengan syarat dan ketentuan dari tilaka` | Kalimat singkat yang dikirim sebagai `consent_text` dan ikut di-hash. |
 | `TilakaConsentVersion` | `TNT-v.1.0.1` | Harus sama dengan versi TnC yang disepakati; ikut di-hash saat registrasi. |
+| `TilakaTncPreview` | `https://avi.rsimmanuel.net/tilaka_doc/TncTilaka.html` | URL halaman TnC lengkap untuk dialog **Baca Persetujuan** (HTTP/HTTPS). |
 | `TilakaUploadKTPImage` | `C:\Tilaka\KTP` | Root penyimpanan foto KTP. |
 | `TilakaMaxKtpSizeKb` | `1024` | Batas ukuran **setelah kompresi** (1 MB). Kontrol upload sendiri menerima ≤ 2 MB (`MaxFileSize=2097152`). |
 | `TilakaWebviewRedirectUrl` | `https://<host>/TilakaWebview/Return` | Halaman pendaratan setelah webview Tilaka (MVC). |
 | `TilakaClientCertificatePath` | _(kosong)_ | Isi hanya bila Tilaka mewajibkan mTLS. |
 | `TilakaClientCertificatePassword` | _(kosong)_ | |
 
-- [ ] Ke-16 kunci di atas terisi dan `TilakaChannelId`/`TilakaChannelSecret` adalah milik channel sandbox.
+- [ ] Kunci di atas terisi dan `TilakaChannelId`/`TilakaChannelSecret` adalah milik channel sandbox.
 - [ ] **Allowlist IP ada di sisi Tilaka**, bukan di aplikasi: daftarkan IP publik server Avicenna ke
       Tilaka agar API mereka menerima request kita. Autentikasi masuk tetap memakai HMAC
       `x-validation-token` + channel secret. Tidak ada key `TilakaCallbackAllowedIps` di aplikasi.
@@ -137,7 +138,7 @@ WHERE Ssn = '<NIK>';
   "NIK sudah dipakai dokter lain." (guard membandingkan lewat `IsNikUsedByOther`).
 - [ ] `Paramedic.Email` terisi dan valid.
 - [ ] Tersedia file foto KTP dokter uji (JPEG/PNG) untuk diunggah.
-- [ ] Checkbox TnC tersedia: state dokter `BelumTerdaftar` **dan** `TilakaConsentTextFile` ada/terbaca.
+- [ ] Checkbox TnC tersedia: state dokter `BelumTerdaftar`, `TilakaConsentText` terisi, dan `TilakaTncPreview` dapat diakses.
 
 Bila salah satu tidak terpenuhi, tombol **Daftar** menghasilkan pesan guard berikut dan tidak ada
 record yang dibuat: "Nama sesuai KTP belum diisi.", "NIK (SSN) harus tepat 16 digit angka.",
@@ -155,10 +156,9 @@ Buka menu **Tilaka E-Signature → Monitoring & Registrasi Sertifikat Dokter**
       Sebelum **Daftar**, yang terlihat hanya nama file pada kontrol upload — belum ada pratinjau
       dan belum ada file di `C:\Tilaka\KTP` (file baru ditulis di dalam `RegisterRegistration()`).
 - [ ] Centang **"Dokter telah membaca dan menyetujui TnC Tilaka."**.
-      Catatan: link **Lihat TnC** hanya tampil bila `TilakaConsentTextFile` berawalan `~/`
-      (`ConfigureConsent`). Dengan `C:\Tilaka\TilakaConsent.txt` link tersebut **tersembunyi**;
-      keberadaan/isi TnC diverifikasi tidak langsung dari keberhasilan **Daftar** (file dibaca ulang
-      saat submit) atau dengan membuka file di server.
+      Catatan: link **Baca Persetujuan** tampil jika `TilakaTncPreview` terisi. Preview dibuka di
+      dialog RadWindow dan mengambil halaman TnC dari URL tersebut. `TilakaConsentText` hanya berisi
+      kalimat persetujuan singkat yang dikirim ke Tilaka, bukan teks TnC lengkap.
 - [ ] Klik **Daftar**.
       Expected: pesan `UUID Tilaka berhasil dibuat. Lanjutkan dengan Kirim Data KYC.`
 - [ ] **Setelah Daftar**, pratinjau KTP muncul (`imgKtp` baru terikat saat record tersimpan punya

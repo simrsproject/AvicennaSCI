@@ -1,6 +1,5 @@
 using System.Text;
 using System.Web;
-using Temiang.Avicenna.Common.Tilaka;
 
 namespace Temiang.Avicenna.Module.RADT.Tilaka
 {
@@ -12,50 +11,87 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             context.Response.ContentEncoding = Encoding.UTF8;
             context.Response.Cache.SetCacheability(HttpCacheability.NoCache);
 
-            var config = new TilakaConfig();
-            var consentText = config.ReadConsentText();
+            context.Response.Write(@"<!DOCTYPE html>
+<html>
+<head>
+<meta charset=""utf-8"" />
+<title>Persetujuan Tilaka</title>
+<style>
+html, body { height: 100%; margin: 0; }
+body { font-family: 'Segoe UI', Arial, sans-serif; background: #f5f6f8; }
+#tncFrame { display: block; width: 100%; height: calc(100% - 64px); border: 0; background: #fff; }
+.actions { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; box-sizing: border-box; padding: 14px 20px; text-align: right; background: #f5f6f8; border-top: 1px solid #d8dee6; }
+.actions button { padding: 7px 18px; border: 1px solid #0b5cab; border-radius: 4px; background: #0b5cab; color: #fff; cursor: pointer; }
+#btnClose { display: none; }
+</style>
+</head>
+<body>
+<iframe id=""tncFrame"" src=""TilakaTncContent.ashx""></iframe>
+<div class=""actions"">
+    <button id=""btnScroll"" type=""button"">Scroll ke Bawah</button>
+    <button id=""btnClose"" type=""button"">Close</button>
+</div>
+<script>
+var frame = document.getElementById('tncFrame');
+var btnScroll = document.getElementById('btnScroll');
+var btnClose = document.getElementById('btnClose');
 
-            context.Response.Write("<!DOCTYPE html>");
-            context.Response.Write("<html><head><meta charset=\"utf-8\" />");
-            context.Response.Write("<title>Persetujuan Tilaka</title>");
-            context.Response.Write("<style>");
-            context.Response.Write("body{font-family:'Segoe UI',Arial,sans-serif;color:#1f2d3d;");
-            context.Response.Write("background:#f5f6f8;margin:0;padding:20px;padding-bottom:76px;");
-            context.Response.Write("box-sizing:border-box;}");
-            context.Response.Write("pre{white-space:pre-wrap;word-wrap:break-word;font-family:inherit;");
-            context.Response.Write("font-size:14px;line-height:1.6;background:#fff;padding:20px;");
-            context.Response.Write("border:1px solid #d8dee6;border-radius:8px;margin:0;}");
-            context.Response.Write(".warn{background:#fdf1e7;border-left:4px solid #a0522d;");
-            context.Response.Write("padding:12px 16px;border-radius:6px;}");
-            context.Response.Write(".actions{position:fixed;left:0;right:0;bottom:0;");
-            context.Response.Write("padding:12px 20px;text-align:right;background:#f5f6f8;");
-            context.Response.Write("border-top:1px solid #d8dee6;}");
-            context.Response.Write(".actions button{padding:7px 18px;border:1px solid #0b5cab;");
-            context.Response.Write("border-radius:4px;background:#0b5cab;color:#fff;cursor:pointer;}");
-            context.Response.Write("</style></head><body>");
+function getDoc() {
+    return frame.contentDocument || frame.contentWindow.document;
+}
 
-            if (string.IsNullOrWhiteSpace(consentText))
-            {
-                context.Response.Write("<div class=\"warn\">Isi persetujuan Tilaka belum tersedia. ");
-                context.Response.Write("Hubungi administrator untuk memeriksa konfigurasi TnC.</div>");
-            }
-            else
-            {
-                context.Response.Write("<pre>");
-                context.Response.Write(HttpUtility.HtmlEncode(consentText));
-                context.Response.Write("</pre>");
-            }
+function pageHeight(d) {
+    return Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0);
+}
 
-            context.Response.Write("<div class=\"actions\">");
-            context.Response.Write("<button type=\"button\" onclick=\"closeConsent()\">Close</button>");
-            context.Response.Write("</div>");
-            context.Response.Write("<script>");
-            context.Response.Write("function closeConsent(){");
-            context.Response.Write("var oWindow=window.radWindow||");
-            context.Response.Write("(window.frameElement&&window.frameElement.radWindow);");
-            context.Response.Write("if(oWindow){oWindow.close();return;}window.close();}");
-            context.Response.Write("</script>");
-            context.Response.Write("</body></html>");
+function atBottom() {
+    try {
+        var d = getDoc();
+        var w = frame.contentWindow;
+        return w.innerHeight + w.scrollY >= pageHeight(d) - 2;
+    } catch (e) {
+        return true;
+    }
+}
+
+function updateButtons() {
+    var bottom = atBottom();
+    btnScroll.style.display = bottom ? 'none' : 'inline-block';
+    btnClose.style.display = bottom ? 'inline-block' : 'none';
+}
+
+btnScroll.onclick = function () {
+    try {
+        var d = getDoc();
+        frame.contentWindow.scrollTo(0, pageHeight(d));
+    } catch (e) {
+        updateButtons();
+    }
+};
+
+btnClose.onclick = function () {
+    var oWindow = window.radWindow || (window.frameElement && window.frameElement.radWindow);
+    if (oWindow) {
+        oWindow.close();
+        return;
+    }
+    window.close();
+};
+
+frame.addEventListener('load', function () {
+    try {
+        frame.contentWindow.addEventListener('scroll', updateButtons);
+    } catch (e) {
+    }
+    updateButtons();
+});
+
+window.addEventListener('resize', updateButtons);
+setInterval(updateButtons, 500);
+updateButtons();
+</script>
+</body>
+</html>");
         }
 
         public bool IsReusable

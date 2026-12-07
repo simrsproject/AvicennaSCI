@@ -3,13 +3,14 @@ using System.Configuration;
 using System.IO;
 using System.Net;
 using System.Text;
-using System.Web.Hosting;
 
 namespace Temiang.Avicenna.Common.Tilaka
 {
     public class TilakaConfig
     {
         public const string DefaultBaseUrl = "https://sb-api.tilaka.id";
+        public const string DefaultConsentText =
+            "saya setuju dengan syarat dan ketentuan dari tilaka";
         public const int DefaultRegistrationExpireMinutes = 7 * 24 * 60;
         public const int MaxRegistrationExpireMinutes = 7 * 24 * 60;
 
@@ -24,8 +25,9 @@ namespace Temiang.Avicenna.Common.Tilaka
         public bool IsLogEnabled { get; set; }
         public int CallbackToleranceMinutes { get; set; }
         public int RegistrationExpireMinutes { get; set; }
-        public string ConsentTextFile { get; set; }
+        public string ConsentText { get; set; }
         public string ConsentVersion { get; set; }
+        public string TncPreview { get; set; }
         public string UploadKtpPath { get; set; }
         public int MaxKtpSizeKb { get; set; }
         public string WebviewRedirectUrl { get; set; }
@@ -72,8 +74,9 @@ namespace Temiang.Avicenna.Common.Tilaka
             CallbackToleranceMinutes = GetInt("TilakaCallbackToleranceMinutes", 5);
             RegistrationExpireMinutes = NormalizeRegistrationExpireMinutes(
                 GetInt("TilakaRegistrationExpireMinutes", DefaultRegistrationExpireMinutes));
-            ConsentTextFile = GetString("TilakaConsentTextFile", string.Empty);
+            ConsentText = GetString("TilakaConsentText", DefaultConsentText);
             ConsentVersion = GetString("TilakaConsentVersion", string.Empty);
+            TncPreview = GetString("TilakaTncPreview", string.Empty);
             UploadKtpPath = GetString("TilakaUploadKTPImage", string.Empty);
             MaxKtpSizeKb = GetInt("TilakaMaxKtpSizeKb", 1024);
             WebviewRedirectUrl = GetString("TilakaWebviewRedirectUrl", string.Empty);
@@ -89,16 +92,11 @@ namespace Temiang.Avicenna.Common.Tilaka
             QuickSignDefaultTemplateNo = GetString("TilakaQuickSignDefaultTemplateNo", string.Empty);
         }
 
-        public string ReadConsentText()
+        public string ReadTncPreview()
         {
-            if (string.IsNullOrWhiteSpace(ConsentTextFile)) return null;
-
-            if (IsHttpUrl(ConsentTextFile))
-                return TrimConsentText(ReadConsentTextFromUrl(ConsentTextFile));
-
-            var path = ResolveFilePath(ConsentTextFile, HostingEnvironment.MapPath);
-            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
-            return TrimConsentText(File.ReadAllText(path, Encoding.UTF8));
+            if (string.IsNullOrWhiteSpace(TncPreview)) return null;
+            if (!IsHttpUrl(TncPreview)) return null;
+            return ReadTncPreviewFromUrl(TncPreview);
         }
 
         public static string ResolveFilePath(string configured, Func<string, string> mapPath)
@@ -121,7 +119,7 @@ namespace Temiang.Avicenna.Common.Tilaka
                    && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
 
-        private static string ReadConsentTextFromUrl(string url)
+        private static string ReadTncPreviewFromUrl(string url)
         {
             try
             {
@@ -158,11 +156,6 @@ namespace Temiang.Avicenna.Common.Tilaka
             {
                 return null;
             }
-        }
-
-        private static string TrimConsentText(string value)
-        {
-            return value == null ? null : value.TrimEnd('\r', '\n');
         }
 
         private static string GetString(string key, string fallback)

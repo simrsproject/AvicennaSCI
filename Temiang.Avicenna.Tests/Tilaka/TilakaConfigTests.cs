@@ -13,51 +13,34 @@ namespace Temiang.Avicenna.Tests.Tilaka
     public class TilakaConfigTests
     {
         [TestMethod]
-        public void ResolveFilePath_RootedPath_IsUsedAsIs()
+        public void ConsentText_CanBeConfigured()
         {
-            var result = TilakaConfig.ResolveFilePath(@"C:\Tilaka\TilakaConsent.txt", p => @"D:\app\" + p);
-            Assert.AreEqual(@"C:\Tilaka\TilakaConsent.txt", result);
-        }
-
-        [TestMethod]
-        public void ResolveFilePath_VirtualPath_IsMapped()
-        {
-            var result = TilakaConfig.ResolveFilePath("~/App_Data/TilakaConsent.txt", p => @"D:\app\App_Data\TilakaConsent.txt");
-            Assert.AreEqual(@"D:\app\App_Data\TilakaConsent.txt", result);
-        }
-
-        [TestMethod]
-        public void ResolveFilePath_Empty_ReturnsNull()
-        {
-            Assert.IsNull(TilakaConfig.ResolveFilePath("", p => @"D:\app"));
-        }
-
-        [TestMethod]
-        public void ResolveFilePath_HttpUrl_ReturnsNull()
-        {
-            Assert.IsNull(TilakaConfig.ResolveFilePath("http://10.200.200.11/tilaka_doc/TilakaConsent.txt",
-                p => @"D:\app"));
-        }
-
-        [TestMethod]
-        public void ReadConsentText_LocalFile_TrimsTrailingNewLines()
-        {
-            var path = Path.GetTempFileName();
-            try
+            var config = new TilakaConfig
             {
-                File.WriteAllText(path, "TnC lokal\r\n", Encoding.UTF8);
-                var config = new TilakaConfig { ConsentTextFile = path };
+                ConsentText = "saya setuju dengan syarat dan ketentuan dari tilaka"
+            };
 
-                Assert.AreEqual("TnC lokal", config.ReadConsentText());
-            }
-            finally
-            {
-                File.Delete(path);
-            }
+            Assert.AreEqual("saya setuju dengan syarat dan ketentuan dari tilaka",
+                config.ConsentText);
         }
 
         [TestMethod]
-        public void ReadConsentText_HttpUrl_ReturnsDownloadedText()
+        public void ReadTncPreview_Empty_ReturnsNull()
+        {
+            Assert.IsNull(new TilakaConfig { TncPreview = " " }.ReadTncPreview());
+        }
+
+        [TestMethod]
+        public void ReadTncPreview_NonHttp_ReturnsNull()
+        {
+            Assert.IsNull(new TilakaConfig
+            {
+                TncPreview = @"C:\Tilaka\TncTilaka.html"
+            }.ReadTncPreview());
+        }
+
+        [TestMethod]
+        public void ReadTncPreview_HttpUrl_ReturnsHtml()
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -65,15 +48,15 @@ namespace Temiang.Avicenna.Tests.Tilaka
             try
             {
                 var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-                var server = Task.Run(() => ServeOnce(listener, "TnC dari URL\r\n"));
+                var server = Task.Run(() => ServeOnce(listener, "<html>TnC</html>"));
                 var config = new TilakaConfig
                 {
-                    ConsentTextFile = "http://127.0.0.1:" + port + "/TilakaConsent.txt"
+                    TncPreview = "http://127.0.0.1:" + port + "/TncTilaka.html"
                 };
 
-                var text = config.ReadConsentText();
+                var html = config.ReadTncPreview();
 
-                Assert.AreEqual("TnC dari URL", text);
+                Assert.AreEqual("<html>TnC</html>", html);
                 Assert.IsTrue(server.Wait(5000), "Server uji tidak selesai.");
             }
             finally
