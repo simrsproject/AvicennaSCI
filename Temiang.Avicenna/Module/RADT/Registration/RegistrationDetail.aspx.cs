@@ -4413,7 +4413,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     log.Response = JsonConvert.SerializeObject(response);
                                     log.Save();
 
-                                    if (response.Metadata.IsAntrolValid) time = time.AddMinutes(2);
+                                    if (response.Metadata.IsAntrolValid && !Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled) time = time.AddMinutes(2);
 
                                     log = new WebServiceAPILog();
                                     log.DateRequest = DateTime.Now;
@@ -4437,7 +4437,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     log.Response = JsonConvert.SerializeObject(response);
                                     log.Save();
 
-                                    if (response.Metadata.IsAntrolValid) time = time.AddMinutes(2);
+                                    if (response.Metadata.IsAntrolValid && !Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled) time = time.AddMinutes(2);
                                 }
 
                                 //log = new WebServiceAPILog();
@@ -4461,6 +4461,9 @@ namespace Temiang.Avicenna.Module.RADT
 
                                 //log.Response = JsonConvert.SerializeObject(response);
                                 //log.Save();
+
+                                if (Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled)
+                                    time = DateTime.Now;
 
                                 log = new WebServiceAPILog();
                                 log.DateRequest = DateTime.Now;
@@ -10439,7 +10442,6 @@ namespace Temiang.Avicenna.Module.RADT
             EventArgs e
         )
         {
-
             if (!string.Equals(
                 AppSession.Parameter.HealthcareID,
                 "RSI",
@@ -10450,12 +10452,29 @@ namespace Temiang.Avicenna.Module.RADT
 
             txtVisitNo.Text = string.Empty;
 
+            string appointmentNo = string.Empty;
+            string patientID = txtPatientID.Text;
+
+            var registration = new Registration();
+
+            if (registration.LoadByPrimaryKey(txtRegistrationNo.Text))
+            {
+                appointmentNo = registration.AppointmentNo;
+
+                if (!string.IsNullOrWhiteSpace(registration.PatientID))
+                {
+                    patientID = registration.PatientID;
+                }
+            }
+
             txtGenerateVisitNo.Text =
                 VisitQueue.TakeQueueVisitPasienTitipan(
                     cboGuarantorID.SelectedValue,
                     cboServiceUnitID.SelectedValue,
                     AppSession.UserLogin.UserID,
-                    DateTime.Today
+                    DateTime.Today,
+                    appointmentNo,
+                    patientID
                 );
         }
 
