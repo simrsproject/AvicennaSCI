@@ -71,6 +71,7 @@
     <a href="#pengetahuan">Pengetahuan</a>
     <a href="#fase1">Fase 1: Registrasi</a>
     <a href="#fase2">Fase 2: Signing</a>
+    <a href="#aksi-halaman">Aksi per Halaman</a>
     <a href="#endpoint">Endpoint TilakaWS</a>
     <a href="#status">Status &amp; Kode</a>
     <a href="#keamanan">Keamanan</a>
@@ -267,9 +268,15 @@
   <p>Tombol <strong>Buka Webview</strong> muncul saat status <code>MenungguKyc</code>, atau
   <code>KycGagal</code> untuk melanjutkan <strong>manual form</strong>. Pada status
   <code>UuidTerbit</code> tombol ini belum tersedia — selesaikan dulu <strong>Kirim Data KYC</strong>.</p>
+  <p>URL yang dibuka bergantung status:</p>
+  <ul>
+    <li><code>MenungguKyc</code> → <code>personal-webview/guide?request_id=...&amp;redirect_url=...</code></li>
+    <li><code>KycGagal</code> tipe <code>register</code> → <code>personal-webview/form?request_id=...&amp;redirect_url=...</code></li>
+    <li><code>SertifikatTerbit</code> → <code>personal-webview/link-account?request_id=...&amp;setting=1&amp;channel_id=...&amp;redirect_url=...</code></li>
+    <li>Re-enroll → <code>personal-webview/kyc/re-enroll?issue_id=...&amp;redirect_url=...</code></li>
+  </ul>
   <ol start="10">
-    <li>Klik <strong>Buka Webview</strong>. Tab baru terbuka ke
-        <code>personal-webview/guide?request_id=...&amp;redirect_url=...</code>.</li>
+    <li>Klik <strong>Buka Webview</strong>. Tab baru terbuka sesuai status di atas.</li>
     <li>Di webview: masukkan <strong>OTP</strong> yang dikirim ke email dokter, lalu ikuti
         <strong>liveness</strong>.</li>
     <li>Buat <strong>Tilaka Name</strong> dan <strong>kata sandi</strong>. Bila gagal Dukcapil, ikuti
@@ -367,7 +374,7 @@
 
   <h3>4.2 Onboarding Quick Sign user</h3>
   <p>Syarat: <code>Paramedic.IsUsingESignature = 1</code>, sertifikat dokter <strong>Aktif</strong>, dan <code>TilakaName</code> terisi.</p>
-  <pre><code>POST {TilakaLiteBaseUrl}/addquicksignusers
+  <pre><code>POST {TilakaBaseUrl}/addquicksignusers
 Authorization: Bearer &lt;access_token&gt;
 Content-Type: application/json
 
@@ -397,7 +404,7 @@ Content-Type: application/json
     <li><strong>Is Active = 0</strong> hanya menonaktifkan template secara lokal; template tetap ada di Tilaka.</li>
   </ul>
 
-  <pre><code>POST {TilakaLiteBaseUrl}/quicksign-addtemplates
+  <pre><code>POST {TilakaBaseUrl}/quicksign-addtemplates
 Authorization: Bearer &lt;access_token&gt;
 
 {
@@ -554,7 +561,7 @@ Response:
   </ul>
 
   <h3>4.5 Monitoring auth session</h3>
-  <pre><code>GET {TilakaLiteBaseUrl}/quicksign-authsessions?email=&amp;auth_status=active&amp;page_number=1&amp;limit=25
+  <pre><code>GET {TilakaBaseUrl}/quicksign-authsessions?email=&amp;auth_status=active&amp;page_number=1&amp;limit=25
 Authorization: Bearer &lt;access_token&gt;</code></pre>
   <p><code>auth_status</code>: <code>active</code>, <code>expired</code>, <code>not_activated</code>. Dipakai untuk melihat siapa yang perlu aktivasi ulang sebelum signing.</p>
 
@@ -623,6 +630,69 @@ Authorization: Bearer &lt;access_token&gt;</code></pre>
   <div class="warn">
     <strong>Bila tombol tidak muncul:</strong> periksa sertifikat dokter (<code>Aktif</code>), status Quick Sign
     user, template default yang sudah terdaftar, dan <code>AppUser.SignatureImage</code>.
+  </div>
+
+  <a id="aksi-halaman"></a>
+  <h3>4.8 Action Button per Halaman dan Endpoint Tilaka</h3>
+  <p>Ringkasan lintas Fase 1 dan Fase 2. Action yang tidak memanggil Tilaka ditandai <strong>Lokal</strong>.</p>
+
+  <h4>Legenda target</h4>
+  <table>
+    <tr><th>Target</th><th>Base URL</th><th>Dipakai untuk</th></tr>
+    <tr><td>Sign Plus cloud</td><td><code>TilakaBaseUrl</code> / <code>CloudBaseUrl</code></td><td>Registrasi, sertifikat, admin Quick Sign</td></tr>
+    <tr><td>Quick Sign Lite</td><td><code>TilakaLiteBaseUrl</code></td><td>Upload, request sign, cek status, presigned URL</td></tr>
+    <tr><td>Lokal Avicenna</td><td>Handler/redirect internal</td><td>Preview, unduh, delete, navigasi</td></tr>
+  </table>
+
+  <h4>Fase 1 — Registrasi dan sertifikat</h4>
+  <table>
+    <tr><th>Halaman</th><th>Action</th><th>Endpoint / target</th><th>Hasil</th></tr>
+    <tr><td><code>TilakaRegistrationList</code></td><td>Detail</td><td>Lokal: buka <code>TilakaRegistrationDetail</code></td><td>Membuka detail dokter</td></tr>
+    <tr><td><code>TilakaRegistrationList</code></td><td>Cek Status Massal</td><td><code>POST TilakaWS.asmx/ReconcilePending</code></td><td>Batch <code>/userregstatus</code> + <code>/checkcertstatus</code></td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Baca Persetujuan</td><td>Lokal: <code>TilakaConsentHandler.ashx</code></td><td>Menampilkan teks TnC</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Daftar</td><td><code>POST {TilakaBaseUrl}/generateUUID</code></td><td>UUID terbit; status <code>UuidTerbit</code></td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Re-enroll Sertifikat</td><td><code>POST {TilakaBaseUrl}/generateUUID?request_type=re_enroll&amp;user_identifier=...</code></td><td>Issue ID re-enroll; status <code>UuidTerbit</code></td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Kirim Data KYC</td><td><code>POST {TilakaBaseUrl}/registerForKycCheck</code></td><td>Data KYC terkirim; status <code>MenungguKyc</code></td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Buka Webview — <code>MenungguKyc</code></td><td><code>GET /personal-webview/guide?request_id=...&amp;redirect_url=...</code></td><td>Webview registrasi</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Buka Webview — <code>KycGagal</code> register</td><td><code>GET /personal-webview/form?request_id=...&amp;redirect_url=...</code></td><td>Manual form</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Buka Webview — <code>SertifikatTerbit</code></td><td><code>GET /personal-webview/link-account?request_id=...&amp;setting=1&amp;channel_id=...&amp;redirect_url=...</code> (re-enroll memakai <code>issue_id</code>)</td><td>Aktivasi sertifikat</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Buka Webview — re-enroll</td><td><code>GET /personal-webview/kyc/re-enroll?issue_id=...&amp;redirect_url=...</code></td><td>Liveness re-enroll</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Cek Status</td><td><code>POST {TilakaBaseUrl}/userregstatus</code> (register) / <code>/userreenrollstatus</code> (re-enroll), lalu <code>/checkcertstatus</code></td><td>Update KYC/sertifikat</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Ganti MFA</td><td><code>GET /personal-webview/login?setting=2&amp;tilaka_name=...&amp;channel_id=...&amp;redirect_url=...</code></td><td>Ubah MFA</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Revoke Sertifikat</td><td>Lokal: buka <code>TilakaRevokeDialog</code></td><td>Dialog konfirmasi revoke</td></tr>
+    <tr><td><code>TilakaRevokeDialog</code></td><td>Proses Revoke</td><td><code>POST {TilakaBaseUrl}/requestRevokeCertificate</code> lalu webview revoke</td><td>Pengajuan revoke</td></tr>
+  </table>
+
+  <h4>Fase 2 — Quick Sign</h4>
+  <table>
+    <tr><th>Halaman</th><th>Action</th><th>Endpoint / target</th><th>Hasil</th></tr>
+    <tr><td><code>TilakaQuickSignUserList</code></td><td>Daftarkan Quick Sign</td><td><code>POST {TilakaBaseUrl}/addquicksignusers</code></td><td>Email terdaftar sebagai Quick Sign user</td></tr>
+    <tr><td><code>TilakaTemplateSignFileList</code></td><td>Register</td><td><code>POST {TilakaBaseUrl}/quicksign-addtemplates</code></td><td>Template terdaftar; <code>IsRegistered=1</code></td></tr>
+    <tr><td><code>TilakaCasemixFileList</code></td><td>Process Signature</td><td><code>POST {TilakaLiteBaseUrl}/api/v1/upload</code> lalu <code>POST /api/v1/requestquicksign</code></td><td>Request signing; <code>AuthUrl</code> jika belum ada auth</td></tr>
+    <tr><td><code>TilakaCasemixFileList</code></td><td>Status</td><td>Lokal: buka <code>TilakaSigningDetail</code></td><td>Detail request signing</td></tr>
+    <tr><td><code>TilakaCasemixFileList</code></td><td>Buka Auth</td><td>Buka <code>TilakaQuickSignSigner.AuthUrl</code></td><td>Auth webview; tidak ada panggilan API saat klik</td></tr>
+    <tr><td><code>TilakaCasemixFileList</code></td><td>Unduh PDF</td><td>Lokal: <code>TilakaSignedFileHandler.ashx</code></td><td>PDF bertanda tangan</td></tr>
+    <tr><td><code>TilakaSigningList</code></td><td>Detail / Unduh</td><td>Lokal: detail atau signed-file handler</td><td>Detail request atau unduh PDF</td></tr>
+    <tr><td><code>TilakaSigningDetail</code></td><td>Cek Status</td><td><code>POST {TilakaLiteBaseUrl}/api/v1/checksignstatus</code></td><td>Update status signer dan PDF</td></tr>
+    <tr><td><code>TilakaSigningDetail</code></td><td>Buka Auth</td><td>Buka <code>AuthUrl</code> tersimpan</td><td>Auth webview</td></tr>
+    <tr><td><code>TilakaSigningDetail</code></td><td>Unduh PDF</td><td>Lokal: <code>TilakaSignedFileHandler.ashx</code>; fallback <code>GET /getpresignurl</code> bila URL kedaluwarsa</td><td>PDF bertanda tangan</td></tr>
+    <tr><td><code>TilakaAuthIntervalList</code></td><td>Refresh</td><td><code>GET {TilakaBaseUrl}/quicksign-authsessions</code></td><td>Daftar auth interval</td></tr>
+    <tr><td><code>TilakaTemplateSignFileDetail</code></td><td>Download PDF</td><td>Lokal: handler file template</td><td>Melihat template</td></tr>
+  </table>
+
+  <h4>Batch dan job</h4>
+  <table>
+    <tr><th>Action/Job</th><th>Endpoint</th><th>Fungsi</th></tr>
+    <tr><td>Cek Status Massal</td><td><code>TilakaWS.asmx/ReconcilePending</code></td><td>Sinkronisasi KYC/sertifikat per batch</td></tr>
+    <tr><td><code>RegisterQuickSignUsers</code></td><td><code>TilakaWS.asmx/RegisterQuickSignUsers</code></td><td>Onboarding Quick Sign user per batch</td></tr>
+    <tr><td><code>ReconcileSigning</code></td><td><code>TilakaWS.asmx/ReconcileSigning</code></td><td>Cek status signing dan unduh PDF</td></tr>
+  </table>
+
+  <div class="note">
+    <strong>Action lokal:</strong> Delete, preview, navigasi Detail/Status, dan unduh lewat handler tidak
+    memanggil Tilaka. Return page <code>/TilakaWebview/Return</code> memproses hasil webview:
+    <code>/userregstatus</code> + <code>/checkcertstatus</code> untuk registrasi,
+    <code>/userreenrollstatus</code> untuk re-enroll, dan status revoke untuk pencabutan.
   </div>
 </section>
 
@@ -1081,7 +1151,7 @@ Content-Type: application/json
 </main>
 
 <footer>
-  Dokumen internal Avicenna · Tilaka E-Signature · diperbarui 28 November 2026
+  Dokumen internal Avicenna · Tilaka E-Signature · diperbarui 7 Desember 2026
 </footer>
 
 </body>
