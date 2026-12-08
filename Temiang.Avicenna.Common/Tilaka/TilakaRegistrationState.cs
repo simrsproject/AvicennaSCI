@@ -40,7 +40,12 @@ namespace Temiang.Avicenna.Common.Tilaka
 
             if (record.KycStatus == TilakaConstant.KycStatus.Fail
                 || record.KycStatus == TilakaConstant.KycStatus.Error)
+            {
+                if (record.DateExpire.HasValue && record.DateExpire.Value < now)
+                    return Kedaluwarsa;
+
                 return KycGagal;
+            }
 
             if (record.DateExpire.HasValue && record.DateExpire.Value < now) return Kedaluwarsa;
 
