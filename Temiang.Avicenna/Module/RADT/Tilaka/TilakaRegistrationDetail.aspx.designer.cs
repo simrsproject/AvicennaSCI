@@ -83,6 +83,11 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
         protected global::System.Web.UI.WebControls.Label lblStatus;
 
         /// <summary>
+        /// lblExpiryMessage control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.Literal lblExpiryMessage;
+
+        /// <summary>
         /// lblTilakaName control.
         /// </summary>
         protected global::System.Web.UI.WebControls.Label lblTilakaName;

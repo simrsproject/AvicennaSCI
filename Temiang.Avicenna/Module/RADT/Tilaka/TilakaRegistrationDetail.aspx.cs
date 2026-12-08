@@ -82,6 +82,10 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             var state = TilakaRegistrationState.Evaluate(record, DateTime.Now);
 
             lblStatus.Text = state;
+            lblExpiryMessage.Text = state == TilakaRegistrationState.Kedaluwarsa
+                ? TilakaAlertHtml.Info(
+                    "Masa berlaku sesi registrasi Tilaka sudah habis. Silakan daftar ulang.")
+                : string.Empty;
             lblTilakaName.Text = record == null ? string.Empty : record.TilakaName;
 
             var webviewUrl = BuildWebviewUrl(config, record, state);

@@ -86,6 +86,10 @@
             <td class="entry"><asp:Label ID="lblStatus" runat="server" /></td>
         <td width="20"></td><td></td></tr>
         <tr>
+            <td></td>
+            <td class="entry"><asp:Literal ID="lblExpiryMessage" runat="server" /></td>
+        <td width="20"></td><td></td></tr>
+        <tr>
             <td class="label">Tilaka Name</td>
             <td class="entry"><asp:Label ID="lblTilakaName" runat="server" /></td>
         <td width="20"></td><td></td></tr>
