@@ -134,7 +134,7 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                             // Status sertifikat lama dari siklus re-enroll sebelumnya.
                         }
                         else if (TilakaCertificateStatusRules.CanApply(
-                                     record.CertificateStatus, certificate.Status))
+                                     record.CertificateStatus, certificate))
                         {
                             record.ApplyCertificateStatus(certificate);
                         }

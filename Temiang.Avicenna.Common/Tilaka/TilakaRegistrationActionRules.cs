@@ -28,9 +28,15 @@ namespace Temiang.Avicenna.Common.Tilaka
         public static bool CanStartNewRegistration(TilakaRegistrationRecord record, string state, DateTime now)
         {
             if (state == TilakaRegistrationState.BelumTerdaftar
-                || state == TilakaRegistrationState.Kedaluwarsa
                 || state == TilakaRegistrationState.Ditolak)
                 return true;
+
+            if (state == TilakaRegistrationState.Kedaluwarsa)
+            {
+                if (record == null) return true;
+                return !TilakaRegistrationState.IsCertificateExpired(record, now)
+                       || string.IsNullOrWhiteSpace(record.TilakaName);
+            }
 
             if (state != TilakaRegistrationState.KycGagal || record == null)
                 return false;

@@ -124,6 +124,24 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.IsTrue(TilakaRegistrationGuard.Check(Input(), latest, now).CanRegister);
         }
 
+        [TestMethod]
+        public void CertificateExpiredWithTilakaName_BlocksRegistration()
+        {
+            var now = Now();
+            var latest = new TilakaRegistrationRecord
+            {
+                CertificateStatus = TilakaConstant.CertificateStatus.None,
+                CertificateDataStatus = TilakaConstant.CertificateDataStatus.Expired,
+                TilakaName = "anita001",
+                DateExpire = now.AddDays(2)
+            };
+
+            var result = TilakaRegistrationGuard.Check(Input(), latest, now);
+
+            Assert.IsFalse(result.CanRegister);
+            StringAssert.Contains(result.Message, "Re-enroll");
+        }
+
         private static DateTime Now()
         {
             return new DateTime(2026, 12, 1, 13, 0, 0);

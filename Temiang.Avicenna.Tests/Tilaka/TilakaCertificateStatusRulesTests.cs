@@ -74,5 +74,44 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.IsFalse(TilakaCertificateStatusRules.CanApply(null, -1));
             Assert.IsFalse(TilakaCertificateStatusRules.CanApply(null, 5));
         }
+
+        [TestMethod]
+        public void ExpiredCertificate_IsDetected()
+        {
+            Assert.IsTrue(TilakaCertificateStatusRules.IsExpiredCertificate(Expired()));
+            Assert.IsFalse(TilakaCertificateStatusRules.IsExpiredCertificate(
+                new CheckCertStatusResponse
+                {
+                    Success = true,
+                    Status = TilakaConstant.CertificateStatus.None,
+                    Data = new[] { new TilakaCertificate { Status = "Revoke" } }
+                }));
+        }
+
+        [TestMethod]
+        public void ExpiredCertificate_AllowsApplyFromAnyCurrentStatus()
+        {
+            Assert.IsTrue(TilakaCertificateStatusRules.CanApply(null, Expired()));
+            Assert.IsTrue(TilakaCertificateStatusRules.CanApply(
+                TilakaConstant.CertificateStatus.None, Expired()));
+            Assert.IsTrue(TilakaCertificateStatusRules.CanApply(
+                TilakaConstant.CertificateStatus.InVerification, Expired()));
+            Assert.IsTrue(TilakaCertificateStatusRules.CanApply(
+                TilakaConstant.CertificateStatus.Registered, Expired()));
+            Assert.IsTrue(TilakaCertificateStatusRules.CanApply(
+                TilakaConstant.CertificateStatus.Active, Expired()));
+            Assert.IsTrue(TilakaCertificateStatusRules.CanApply(
+                TilakaConstant.CertificateStatus.Rejected, Expired()));
+        }
+
+        private static CheckCertStatusResponse Expired()
+        {
+            return new CheckCertStatusResponse
+            {
+                Success = true,
+                Status = TilakaConstant.CertificateStatus.None,
+                Data = new[] { new TilakaCertificate { Status = "Expired" } }
+            };
+        }
     }
 }

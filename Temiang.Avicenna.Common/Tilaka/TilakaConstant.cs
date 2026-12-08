@@ -26,6 +26,7 @@ namespace Temiang.Avicenna.Common.Tilaka
             public const string Active = "Aktif";
             public const string Registered = "Registered";
             public const string Revoke = "Revoke";
+            public const string Expired = "Expired";
         }
 
         public static class CertificateStatus

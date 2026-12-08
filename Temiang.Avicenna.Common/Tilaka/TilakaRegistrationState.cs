@@ -18,6 +18,7 @@ namespace Temiang.Avicenna.Common.Tilaka
             if (record == null) return BelumTerdaftar;
 
             if (IsRevoked(record)) return Dicabut;
+            if (IsCertificateExpired(record, now)) return Kedaluwarsa;
 
             var cert = record.CertificateStatus ?? -1;
             if (cert == TilakaConstant.CertificateStatus.Active)
@@ -40,12 +41,7 @@ namespace Temiang.Avicenna.Common.Tilaka
 
             if (record.KycStatus == TilakaConstant.KycStatus.Fail
                 || record.KycStatus == TilakaConstant.KycStatus.Error)
-            {
-                if (record.DateExpire.HasValue && record.DateExpire.Value < now)
-                    return Kedaluwarsa;
-
                 return KycGagal;
-            }
 
             if (record.DateExpire.HasValue && record.DateExpire.Value < now) return Kedaluwarsa;
 
@@ -55,6 +51,20 @@ namespace Temiang.Avicenna.Common.Tilaka
             if (!record.RegistrationDateTime.HasValue) return UuidTerbit;
 
             return MenungguKyc;
+        }
+
+        public static bool IsCertificateExpired(TilakaRegistrationRecord record, System.DateTime now)
+        {
+            if (record == null) return false;
+            if (record.CertificateStatus == TilakaConstant.CertificateStatus.None
+                && string.Equals(record.CertificateDataStatus,
+                    TilakaConstant.CertificateDataStatus.Expired,
+                    System.StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            return record.CertificateStatus == TilakaConstant.CertificateStatus.Active
+                   && record.CertificateExpiryDate.HasValue
+                   && record.CertificateExpiryDate.Value < now;
         }
 
         public static bool IsCertificateActive(TilakaRegistrationRecord record, System.DateTime now)

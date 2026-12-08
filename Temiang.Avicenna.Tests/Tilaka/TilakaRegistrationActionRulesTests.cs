@@ -85,6 +85,29 @@ namespace Temiang.Avicenna.Tests.Tilaka
         }
 
         [TestMethod]
+        public void StartNewRegistration_CertificateExpiredWithTilakaName_Blocks()
+        {
+            var record = Record();
+            record.CertificateStatus = TilakaConstant.CertificateStatus.None;
+            record.CertificateDataStatus = TilakaConstant.CertificateDataStatus.Expired;
+
+            Assert.IsFalse(TilakaRegistrationActionRules.CanStartNewRegistration(
+                record, TilakaRegistrationState.Kedaluwarsa, Now()));
+        }
+
+        [TestMethod]
+        public void StartNewRegistration_CertificateExpiredWithoutTilakaName_Allows()
+        {
+            var record = Record();
+            record.TilakaName = null;
+            record.CertificateStatus = TilakaConstant.CertificateStatus.None;
+            record.CertificateDataStatus = TilakaConstant.CertificateDataStatus.Expired;
+
+            Assert.IsTrue(TilakaRegistrationActionRules.CanStartNewRegistration(
+                record, TilakaRegistrationState.Kedaluwarsa, Now()));
+        }
+
+        [TestMethod]
         public void StartNewRegistration_KycGagalManualNotStarted_Blocks()
         {
             Assert.IsFalse(TilakaRegistrationActionRules.CanStartNewRegistration(

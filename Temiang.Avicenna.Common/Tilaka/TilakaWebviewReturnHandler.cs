@@ -36,7 +36,7 @@ namespace Temiang.Avicenna.Common.Tilaka
                 if (!_service.IsOk(certificate, out message))
                     return Fail(message);
 
-                if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate.Status))
+                if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate))
                 {
                     record.ApplyCertificateStatus(certificate);
                 }

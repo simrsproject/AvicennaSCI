@@ -54,14 +54,38 @@ namespace Temiang.Avicenna.Tests.Tilaka
         }
 
         [TestMethod]
-        public void KycFailExpired_IsKedaluwarsa()
+        public void KycFailExpired_RemainsKycGagal()
         {
             var record = Record();
             record.KycStatus = TilakaConstant.KycStatus.Fail;
             record.ManualRegistrationStatus = TilakaConstant.ManualRegistrationStatus.NotStarted;
             record.DateExpire = DateTime.Now.AddMinutes(-1);
 
+            Assert.AreEqual(TilakaRegistrationState.KycGagal,
+                TilakaRegistrationState.Evaluate(record, DateTime.Now));
+        }
+
+        [TestMethod]
+        public void CertificateExpiredData_IsKedaluwarsa()
+        {
+            var record = Record();
+            record.CertificateStatus = TilakaConstant.CertificateStatus.None;
+            record.CertificateDataStatus = TilakaConstant.CertificateDataStatus.Expired;
+            record.KycStatus = TilakaConstant.KycStatus.Success;
+            record.ManualRegistrationStatus = TilakaConstant.ManualRegistrationStatus.InVerification;
+
             Assert.AreEqual(TilakaRegistrationState.Kedaluwarsa,
+                TilakaRegistrationState.Evaluate(record, DateTime.Now));
+        }
+
+        [TestMethod]
+        public void CertificateExpiredData_WithNonNoneCertificateStatus_DoesNotForce()
+        {
+            var record = Record();
+            record.CertificateStatus = TilakaConstant.CertificateStatus.InVerification;
+            record.CertificateDataStatus = TilakaConstant.CertificateDataStatus.Expired;
+
+            Assert.AreEqual(TilakaRegistrationState.MenungguVerifikasi,
                 TilakaRegistrationState.Evaluate(record, DateTime.Now));
         }
 

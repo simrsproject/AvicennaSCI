@@ -111,7 +111,7 @@ namespace Temiang.Avicenna.WebService
                             // Status sertifikat lama dari siklus re-enroll sebelumnya.
                             // Jangan dianggap gagal dan jangan menimpa status re-enroll yang baru.
                         }
-                        else if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate.Status))
+                        else if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate))
                         {
                             if (record.CertificateStatus != certificate.Status) changed = true;
                             record.ApplyCertificateStatus(certificate);

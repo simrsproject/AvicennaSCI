@@ -56,6 +56,11 @@ namespace Temiang.Avicenna.Common.Tilaka
             if (state == TilakaRegistrationState.MenungguKyc || state == TilakaRegistrationState.UuidTerbit)
                 return Continue("Pendaftaran belum selesai. Lanjutkan proses yang ada.");
 
+            if (state == TilakaRegistrationState.Kedaluwarsa
+                && TilakaRegistrationState.IsCertificateExpired(latest, now)
+                && !string.IsNullOrWhiteSpace(latest.TilakaName))
+                return Block("Sertifikat sudah kedaluwarsa. Gunakan Re-enroll Sertifikat.");
+
             if (!TilakaRegistrationActionRules.CanStartNewRegistration(latest, state, now))
                 return Continue("Pendaftaran KYC masih dalam proses manual. Gunakan Buka Webview.");
 

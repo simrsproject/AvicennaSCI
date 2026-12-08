@@ -82,10 +82,15 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             var state = TilakaRegistrationState.Evaluate(record, DateTime.Now);
 
             lblStatus.Text = state;
-            lblExpiryMessage.Text = state == TilakaRegistrationState.Kedaluwarsa
-                ? TilakaAlertHtml.Info(
-                    "Masa berlaku sesi registrasi Tilaka sudah habis. Silakan daftar ulang.")
-                : string.Empty;
+            lblExpiryMessage.Text = string.Empty;
+            if (state == TilakaRegistrationState.Kedaluwarsa)
+            {
+                lblExpiryMessage.Text = TilakaRegistrationState.IsCertificateExpired(record, DateTime.Now)
+                    ? TilakaAlertHtml.Info(
+                        "Sertifikat Tilaka sudah kedaluwarsa. Silakan lakukan re-enroll.")
+                    : TilakaAlertHtml.Info(
+                        "Masa berlaku sesi registrasi Tilaka sudah habis. Silakan daftar ulang.");
+            }
             lblTilakaName.Text = record == null ? string.Empty : record.TilakaName;
 
             var webviewUrl = BuildWebviewUrl(config, record, state);
@@ -145,9 +150,11 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
 
         private static bool CanReEnroll(string state, TilakaRegistrationRecord record)
         {
-            if (state == TilakaRegistrationState.Kedaluwarsa
-                || state == TilakaRegistrationState.Dicabut)
-                return true;
+            if (state == TilakaRegistrationState.Dicabut) return true;
+
+            if (state == TilakaRegistrationState.Kedaluwarsa)
+                return record != null
+                       && TilakaRegistrationState.IsCertificateExpired(record, DateTime.Now);
 
             return record != null
                    && string.Equals(record.RequestType,
@@ -721,7 +728,7 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 {
                     // Status sertifikat lama dari siklus re-enroll sebelumnya.
                 }
-                else if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate.Status))
+                else if (TilakaCertificateStatusRules.CanApply(record.CertificateStatus, certificate))
                 {
                     record.ApplyCertificateStatus(certificate);
                 }
