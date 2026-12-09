@@ -4412,7 +4412,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     log.Response = JsonConvert.SerializeObject(response);
                                     log.Save();
 
-                                    if (response.Metadata.IsAntrolValid) time = time.AddMinutes(2);
+                                    if (response.Metadata.IsAntrolValid && !Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled) time = time.AddMinutes(2);
 
                                     log = new WebServiceAPILog();
                                     log.DateRequest = DateTime.Now;
@@ -4436,7 +4436,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     log.Response = JsonConvert.SerializeObject(response);
                                     log.Save();
 
-                                    if (response.Metadata.IsAntrolValid) time = time.AddMinutes(2);
+                                    if (response.Metadata.IsAntrolValid && !Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled) time = time.AddMinutes(2);
                                 }
 
                                 //log = new WebServiceAPILog();
@@ -4460,6 +4460,9 @@ namespace Temiang.Avicenna.Module.RADT
 
                                 //log.Response = JsonConvert.SerializeObject(response);
                                 //log.Save();
+
+                                if (Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled)
+                                    time = DateTime.Now;
 
                                 log = new WebServiceAPILog();
                                 log.DateRequest = DateTime.Now;
