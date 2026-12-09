@@ -1,4 +1,5 @@
-﻿using System;
+using Temiang.Avicenna.Bridging;
+using System;
 using System.Linq;
 using System.Text;
 using System.Web.UI;
@@ -3666,6 +3667,14 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                             }
                         }
                     }
+                    if (Helper.IsBpjsAntrolIntegration
+                        && AntrolTaskQueueProcessor.PharmacyQueueEnabled
+                        && !string.IsNullOrWhiteSpace(reg.AppointmentNo)
+                        && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
+                    {
+                        AntrolTaskQueueProcessor.EnqueuePharmacy(
+                            reg.AppointmentNo, 6, DateTimeOffset.Now.ToUnixTimeMilliseconds());
+                    }
                     /* Automatic Journal Testing End */
                     if (Helper.IsBpjsAntrolIntegration)
                     {
@@ -3673,6 +3682,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                         {
                             if (!string.IsNullOrWhiteSpace(reg.AppointmentNo) && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
                             {
+                                if (!AntrolTaskQueueProcessor.PharmacyQueueEnabled)
                                 {
                                     var log = new WebServiceAPILog();
                                     log.DateRequest = DateTime.Now;
@@ -3772,6 +3782,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                     log.Response = JsonConvert.SerializeObject(response);
                                     log.Save();
                                 }
+                                if (!AntrolTaskQueueProcessor.PharmacyQueueEnabled)
                                 {
                                     var log = new WebServiceAPILog();
                                     log.DateRequest = DateTime.Now;
