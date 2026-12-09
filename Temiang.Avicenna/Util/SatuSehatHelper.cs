@@ -1,4 +1,4 @@
-﻿using DevExpress.Text.Interop;
+using DevExpress.Text.Interop;
 using DevExpress.XtraPrinting;
 using DocumentFormat.OpenXml.Vml;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -12,6 +12,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Telerik.Pdf;
 using Telerik.Web.UI;
+using RadiologyServiceRequestResult = Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestResult;
 using Temiang.Avicenna.Bridging.SatuSehat.BusinessObject.Kfa;
 using Temiang.Avicenna.Bridging.SatuSehat.BusinessObject.MedicationRequestResponse;
 using Temiang.Avicenna.BusinessObject;
@@ -29,6 +30,96 @@ namespace Temiang.Avicenna.Util
     }
     public static class SatuSehatHelper
     {
+        public static bool HasRealizedRadiologyItems(string transactionNo)
+        {
+            var items = new TransChargesItemQuery("i");
+            var item = new ItemQuery("m");
+            items.InnerJoin(item).On(items.ItemID == item.ItemID);
+            items.Where(items.TransactionNo == transactionNo, items.IsOrderRealization == true,
+                items.IsVoid == false, item.SRItemType == Temiang.Avicenna.BusinessObject.Reference.ItemType.Radiology);
+            items.Select(items.SequenceNo);
+            items.es.Top = 1;
+            return items.LoadDataTable().Rows.Count > 0;
+        }
+
+        public static RadiologyServiceRequestResult SendRadiologyServiceRequest(string transactionNo)
+        {
+            try
+            {
+                var charges = new TransCharges();
+                if (!charges.LoadByPrimaryKey(transactionNo)) return RadiologyServiceRequestResult.Failed("Transaction not found");
+                if (charges.IsOrder != true || charges.IsApproved != true || charges.IsVoid == true)
+                    return RadiologyServiceRequestResult.Failed("Radiology order must be approved and not void");
+                if (!HasRealizedRadiologyItems(transactionNo))
+                    return RadiologyServiceRequestResult.Failed("No realized radiology items found for this order");
+                var radiologyUnits = AppSession.Parameter.ServiceUnitRadiologyIdArray.Select(unit => unit.Trim());
+                if (charges.ToServiceUnitID != AppSession.Parameter.ServiceUnitRadiologyID
+                    && !radiologyUnits.Contains(charges.ToServiceUnitID))
+                    return RadiologyServiceRequestResult.Failed("Order service unit is not configured as a radiology unit");
+                var reg = new Registration();
+                if (!reg.LoadByPrimaryKey(charges.RegistrationNo)) return RadiologyServiceRequestResult.Failed("Registration not found");
+
+                lock (Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestHelper.RegistrationLock(reg.RegistrationNo))
+                {
+                    if (reg.SRRegistrationType == AppConstant.RegistrationType.InPatient)
+                        EnsureInpatientRadiologyEncounter(reg.RegistrationNo);
+
+                    return RadiologyServiceRequestResult.FromResponse(new Temiang.Avicenna.Bridging.SatuSehat.Utils().OrderRadRealization(transactionNo));
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("SatuSehat radiology ServiceRequest failed for transaction {0}: {1}", transactionNo, ex);
+                return RadiologyServiceRequestResult.Failed(ex.Message);
+            }
+        }
+
+        private static void EnsureInpatientRadiologyEncounter(string registrationNo)
+        {
+            var log = new SatuSehatKunjungan();
+            if (log.LoadByPrimaryKey(registrationNo))
+            {
+                if (log.IsClosed == true)
+                    throw new Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestException("SatuSehat data for this registration is closed");
+                if (log.EncounterID.HasValue && log.EncounterID.Value != Guid.Empty) return;
+            }
+
+            // Use the existing inpatient admission task only. Do not prepare or
+            // send diagnosis, radiology bundles or encounter completion here.
+            var template = new SatuSehatILPTemplateDetail();
+            if (!template.LoadByPrimaryKey(100, "02.1", 1))
+                throw new Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestException("Inpatient admission template (100 / 02.1 / 1) not found");
+
+            var preparation = SatuSehatPreparation(registrationNo, 100, "02.1", 1, 2).Single();
+            var error = ValidateSatuSehatILPPreparation(preparation);
+            if (!string.IsNullOrEmpty(error))
+            {
+                preparation.IsError = true;
+                preparation.IsSent = false;
+                preparation.RespondData = error;
+                preparation.Save();
+                throw new Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestException("Inpatient admission data is incomplete: " + error);
+            }
+
+            var accessToken = string.Empty;
+            // The shared sender rechecks local/remote encounters before POST,
+            // including a task previously accepted with a lost local EncounterID.
+            var sent = new Temiang.Avicenna.Bridging.SatuSehat.Utils().SendToSatuSehat(preparation, template, ref accessToken);
+            preparation.Save();
+            if (!sent || preparation.IsError == true)
+            {
+                var message = string.IsNullOrWhiteSpace(preparation.RespondData)
+                    ? "Check the SatuSehat ILP log, task 02.1."
+                    : RadiologyServiceRequestResult.Failed(preparation.RespondData).Message;
+                throw new Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestException("Inpatient admission could not be sent. " + message);
+            }
+
+            var exists = log.LoadByPrimaryKey(registrationNo);
+            error = Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestHelper.InpatientEncounterError(exists ? log : null);
+            if (!string.IsNullOrEmpty(error))
+                throw new Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestException(error);
+        }
+
         /// <summary>
         /// 
         /// </summary>

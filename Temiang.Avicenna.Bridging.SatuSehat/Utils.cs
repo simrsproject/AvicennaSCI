@@ -4113,10 +4113,13 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
         #endregion
 
         #region 08.A Pemeriksaan Penunjang - Radiologi
-        public void PostServiceRequestRad(Registration reg, PatientBridging patSs, ParamedicBridging parMedSs, string encounterId, ref string accessToken)
+        public void PostServiceRequestRad(Registration reg, PatientBridging patSs, ParamedicBridging parMedSs, string encounterId, ref string accessToken, string transactionNo = null)
         {
             var serviceUnitRadiologyID = AppParameter.GetParameterValue(AppParameter.ParameterItem.ServiceUnitRadiologyID);
             var serviceUnitRadiologyIdArray = AppParameter.GetParameterValue(AppParameter.ParameterItem.ServiceUnitRadiologyIdArray);
+            var radiologyUnits = (serviceUnitRadiologyIdArray ?? string.Empty).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(unit => unit.Trim()).Where(unit => unit.Length > 0).ToArray();
+            if (radiologyUnits.Length == 0) radiologyUnits = new[] { serviceUnitRadiologyID };
 
             //// Load latest diagnosis
             //var epsdiag = new EpisodeDiagnose();
@@ -4151,7 +4154,7 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
                 tc.IsApproved == true,
                 query.Or(
                     tc.ToServiceUnitID == serviceUnitRadiologyID,
-                    tc.ToServiceUnitID.In(serviceUnitRadiologyIdArray)
+                    tc.ToServiceUnitID.In(radiologyUnits)
                 ),
                 query.IsOrderRealization == true,
                 query.IsVoid == false,
@@ -4169,9 +4172,20 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
                 query.ResultValue
             );
 
+            if (!string.IsNullOrEmpty(transactionNo))
+                query.Where(query.TransactionNo == transactionNo, tc.IsVoid == false);
+
             var dtb = query.LoadDataTable();
+            if (!string.IsNullOrEmpty(transactionNo) && dtb.Rows.Count == 0)
+                throw new RadiologyServiceRequestException("No approved, realized radiology items found for this order. Check the radiology service unit configuration.");
+            var failures = new List<string>();
             foreach (DataRow row in dtb.Rows)
             {
+                if (!string.IsNullOrEmpty(transactionNo))
+                {
+                    var sent = LoadSatuSehatResult(encounterId, "ServiceRequest", row["TransactionNo"].ToString(), row["SequenceNo"].ToString());
+                    if (sent != null && sent.ResultID.HasValue) continue;
+                }
                 var itemSs = new ItemBridging();
                 itemSs.Query.Where(
                     itemSs.Query.ItemID == row["ItemID"].ToString(),
@@ -4209,18 +4223,42 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
                             loincItem,
                             //epDiagnose,
                             encounterId,
-                            ref accessToken
+                            ref accessToken,
+                            !string.IsNullOrEmpty(transactionNo)
                         );
+                        if (!string.IsNullOrEmpty(transactionNo))
+                        {
+                            var result = LoadSatuSehatResult(encounterId, "ServiceRequest", row["TransactionNo"].ToString(), row["SequenceNo"].ToString());
+                            if (result == null || !result.ResultID.HasValue)
+                            {
+                                var message = result == null || string.IsNullOrWhiteSpace(result.ErrorResponse)
+                                    ? "ServiceRequest was not accepted. Check the SatuSehat result log."
+                                    : RadiologyServiceRequestResult.Failed(result.ErrorResponse).Message;
+                                failures.Add("Item " + row["ItemID"] + ": " + message);
+                            }
+                        }
                     }
+                    else if (!string.IsNullOrEmpty(transactionNo))
+                        failures.Add("Item " + row["ItemID"] + ": radiology LOINC mapping not found.");
                 }
+                else if (!string.IsNullOrEmpty(transactionNo))
+                    failures.Add("Item " + row["ItemID"] + ": SatuSehat item mapping not found.");
             }
+            if (failures.Count > 0)
+                throw new RadiologyServiceRequestException(string.Join(" ", failures));
         }
 
-        private void PostServiceRequestItemRad(Registration reg, PatientBridging patSs, ParamedicBridging parMedSs, string transactionNo, string sequenceNo, string resultValue, Item itemName, DateTime approvedDateTime, string headerNotes, string itemNotes, LoincItem loincItem, /*Diagnose epDiagnose,*/ string encounterId, ref string accessToken)
+        private void PostServiceRequestItemRad(Registration reg, PatientBridging patSs, ParamedicBridging parMedSs, string transactionNo, string sequenceNo, string resultValue, Item itemName, DateTime approvedDateTime, string headerNotes, string itemNotes, LoincItem loincItem, /*Diagnose epDiagnose,*/ string encounterId, ref string accessToken, bool reconcileRemote = false)
         {
             //Check status kirim
             var ssResult = LoadSatuSehatResult(encounterId, "ServiceRequest", transactionNo, sequenceNo);
             if (ssResult != null && ssResult.ResultID != null) return;
+
+            if (reconcileRemote)
+            {
+                ssResult = FindAndSaveRemoteRadiologyRequest(encounterId, transactionNo, sequenceNo, ref accessToken);
+                if (ssResult != null) return;
+            }
 
             var itg = new ItemGroup();
             itg.LoadByPrimaryKey(itemName.ItemGroupID);
@@ -17742,9 +17780,20 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
         #region Encounter
         public bool SendToSatuSehat(SatuSehatILPPreparation ssp, SatuSehatILPTemplateDetail sstd, ref string accessToken)
         {
+            lock (RadiologyServiceRequestHelper.RegistrationLock(ssp.RegistrationNo))
+                return SendPreparedDataToSatuSehat(ssp, sstd, ref accessToken);
+        }
+
+        private bool SendPreparedDataToSatuSehat(SatuSehatILPPreparation ssp, SatuSehatILPTemplateDetail sstd, ref string accessToken)
+        {
             //bool testingDummy = true;
+            var isAdmission = ssp.TemplateID == 100 && ssp.TestNo == "02.1" && ssp.Sequence == 1;
+            var admissionAccepted = isAdmission && ssp.IsSent == true && ssp.IsError != true;
             try
             {
+                if (isAdmission && TryReuseInpatientAdmission(ssp, sstd, ref accessToken))
+                    return true;
+                SynchronizeRadiologyServiceRequests(ssp, false, ref accessToken);
                 Method method = (Method)Enum.Parse(typeof(Method), sstd.PostMethod, true);
                 // tgl, sementara buat testing
                 ssp.SentDateTime = DateTime.Now.NowAtSqlServer();
@@ -17755,10 +17804,12 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
 
                 if (response.StatusCode == System.Net.HttpStatusCode.Created || response.StatusCode == System.Net.HttpStatusCode.OK)
                 {
+                    admissionAccepted = isAdmission;
                     ssp.IsSent = true;
                     ssp.IsError = false;
                     //ssp.SentDateTime = DateTime.Now;
                     ssp.RespondData = response.Content;
+                    SynchronizeRadiologyServiceRequests(ssp, true, ref accessToken);
                     SyncKeSSLama(ssp, sstd, "");
                     return true;
                 }
@@ -17773,12 +17824,198 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
             }
             catch (Exception ex)
             {
+                if (admissionAccepted || (isAdmission && ssp.IsSent == true && ssp.IsError != true))
+                {
+                    // Keep proof of an accepted admission when local recovery fails.
+                    // A later retry must recover its ID, never POST another admission.
+                    ssp.IsSent = true;
+                    ssp.IsError = false;
+                    SyncKeSSLama(ssp, sstd, ex.Message);
+                    return false;
+                }
                 ssp.IsSent = false;
                 ssp.IsError = true;
                 ssp.RespondData = ex.Message;
                 SyncKeSSLama(ssp, sstd, ex.Message);
                 return false;
             }
+        }
+
+        private bool TryReuseInpatientAdmission(SatuSehatILPPreparation preparation, SatuSehatILPTemplateDetail template, ref string accessToken)
+        {
+            var expected = JObject.Parse(preparation.PostData);
+            if (!string.Equals(template.PostMethod, "POST", StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(template.PostUrl)
+                || !template.PostUrl.EndsWith("/Encounter", StringComparison.OrdinalIgnoreCase)
+                || !RadiologyServiceRequestHelper.IsInpatientAdmission(expected)
+                || !RadiologyServiceRequestHelper.HasEncounterIdentifier(expected, OrganizationID, preparation.RegistrationNo)
+                || string.IsNullOrWhiteSpace((string)expected["subject"]?["reference"]))
+                throw new RadiologyServiceRequestException("Inpatient admission task 02.1 must POST an in-progress IMP Encounter with this registration identifier and patient.");
+
+            var log = new SatuSehatKunjungan();
+            if (log.LoadByPrimaryKey(preparation.RegistrationNo))
+            {
+                if (log.IsClosed == true)
+                    throw new RadiologyServiceRequestException("SatuSehat data for this registration is closed");
+                if (log.EncounterID.HasValue && log.EncounterID.Value != Guid.Empty)
+                {
+                    // A realization may have sent admission after ILP preparation.
+                    preparation.AnswerText = log.EncounterID.ToString();
+                    preparation.RespondData = new JObject { ["resourceType"] = "Encounter", ["id"] = preparation.AnswerText }.ToString();
+                    preparation.IsSent = true;
+                    preparation.IsError = false;
+                    return true;
+                }
+            }
+
+            var patientReference = (string)expected["subject"]["reference"];
+            if (!patientReference.StartsWith("Patient/", StringComparison.Ordinal) || patientReference.Length <= "Patient/".Length)
+                throw new RadiologyServiceRequestException("Inpatient admission requires a valid SatuSehat patient reference.");
+            var resource = FindRemoteResource("Encounter", "subject=" + Uri.EscapeDataString(patientReference.Substring("Patient/".Length)),
+                bundle => RadiologyServiceRequestHelper.FindRemoteInpatientEncounter(bundle, expected, OrganizationID, preparation.RegistrationNo), ref accessToken);
+            if (resource == null)
+            {
+                if (preparation.IsSent == true && preparation.IsError != true)
+                    throw new RadiologyServiceRequestException("Inpatient admission was previously accepted but its EncounterID could not be recovered. Check task 02.1 before retrying.");
+                return false;
+            }
+
+            preparation.RespondData = resource.ToString(Newtonsoft.Json.Formatting.None);
+            preparation.AnswerText = (string)resource["id"];
+            preparation.IsSent = true;
+            preparation.IsError = false;
+            SyncKeSSLama(preparation, template, string.Empty);
+            return true;
+        }
+
+        private JObject FindRemoteResource(string resourceType, string query, Func<JObject, JObject> findMatch, ref string accessToken)
+        {
+            // Use documented encounter/subject searches and inspect every page
+            // before allowing a new POST for the requested registration/order.
+            var endpoint = new Uri(BaseUrl.TrimEnd('/') + "/" + resourceType);
+            var url = endpoint.AbsoluteUri + "?" + query;
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            JObject resource = null;
+            int? total = null;
+            var received = 0;
+            while (!string.IsNullOrEmpty(url))
+            {
+                Uri page;
+                if (!Uri.TryCreate(url, UriKind.Absolute, out page) || page.Scheme != endpoint.Scheme
+                    || page.Authority != endpoint.Authority || page.AbsolutePath != endpoint.AbsolutePath
+                    || !visited.Add(url))
+                    throw new RadiologyServiceRequestException("Unexpected " + resourceType + " pagination link; sending was stopped.");
+                var response = RestClientGet(url, ref accessToken);
+                if (response.StatusCode != HttpStatusCode.OK)
+                    throw new RadiologyServiceRequestException(resourceType + " history could not be checked at SatuSehat. Sending was stopped; retry when the service is available.");
+                var bundle = JObject.Parse(response.Content);
+                if (!total.HasValue) total = (int?)bundle["total"];
+                var entries = bundle["entry"] as JArray;
+                if (entries != null) received += entries.Count(entry => (string)entry["resource"]?["resourceType"] == resourceType);
+                var match = findMatch(bundle);
+                if (match != null)
+                {
+                    if (resource != null)
+                        throw new RadiologyServiceRequestException("Multiple " + resourceType + " resources found for this registration/order. Reconcile the results before retrying.");
+                    resource = match;
+                }
+                var links = bundle["link"] as JArray;
+                var next = links == null ? null : links.FirstOrDefault(link => (string)link["relation"] == "next");
+                url = next == null ? null : new Uri(endpoint, (string)next["url"]).AbsoluteUri;
+            }
+            if (total.HasValue && received < total.Value)
+                throw new RadiologyServiceRequestException("Incomplete " + resourceType + " search response; sending was stopped.");
+            return resource;
+        }
+
+        private SatuSehatResult FindAndSaveRemoteRadiologyRequest(string encounterId, string transactionNo, string sequenceNo, ref string accessToken)
+        {
+            var resource = FindRemoteResource("ServiceRequest", "encounter=" + Uri.EscapeDataString(encounterId),
+                bundle => RadiologyServiceRequestHelper.FindRemoteResource(bundle, encounterId, transactionNo, sequenceNo), ref accessToken);
+            if (resource == null) return null;
+            var result = LoadSatuSehatResult(encounterId, "ServiceRequest", transactionNo, sequenceNo)
+                ?? new SatuSehatResult { EncounterID = new Guid(encounterId), ResourceType = "ServiceRequest", Category = transactionNo, Code = sequenceNo };
+            result.ResultID = new Guid((string)resource["id"]);
+            result.PostData = resource.ToString(Newtonsoft.Json.Formatting.None);
+            result.ErrorResponse = string.Empty;
+            result.LastUpdateDateTime = DateTime.Now;
+            result.LastUpdateByUserID = AppSession.UserLogin.UserID;
+            SetResultIndexNo(result);
+            result.Save();
+            return result;
+        }
+
+        private void SynchronizeRadiologyServiceRequests(SatuSehatILPPreparation preparation, bool importResponse, ref string accessToken)
+        {
+            if (preparation.TemplateID != 100 || preparation.TestNo != "10.2.2.01") return;
+            if (string.IsNullOrWhiteSpace(preparation.PostData)) return;
+
+            var log = new SatuSehatKunjungan();
+            if (!log.LoadByPrimaryKey(preparation.RegistrationNo) || !log.EncounterID.HasValue)
+                throw new RadiologyServiceRequestException("Radiology requires an inpatient EncounterID.");
+
+            var items = new TransChargesItemQuery("i");
+            var charges = new TransChargesQuery("c");
+            items.InnerJoin(charges).On(items.TransactionNo == charges.TransactionNo);
+            items.Where(charges.RegistrationNo == preparation.RegistrationNo);
+            items.Select(items.TransactionNo, items.SequenceNo);
+            var orders = new List<SatuSehatResult>();
+            foreach (DataRow row in items.LoadDataTable().Rows)
+            {
+                var transactionNo = row["TransactionNo"].ToString();
+                var sequenceNo = row["SequenceNo"].ToString();
+                orders.Add(LoadSatuSehatResult(log.EncounterID.ToString(), "ServiceRequest", transactionNo, sequenceNo)
+                    ?? new SatuSehatResult
+                    {
+                        EncounterID = log.EncounterID,
+                        ResourceType = "ServiceRequest",
+                        Category = transactionNo,
+                        Code = sequenceNo
+                    });
+            }
+
+            var bundle = JObject.Parse(preparation.PostData);
+            var entries = bundle["entry"] as JArray;
+            if (entries == null) return;
+            var responses = importResponse ? JObject.Parse(preparation.RespondData)["entry"] as JArray : null;
+            for (var index = 0; index < entries.Count; index++)
+            {
+                var entry = entries[index] as JObject;
+                var resource = entry?["resource"] as JObject;
+                if ((string)resource?["resourceType"] != "ServiceRequest") continue;
+                var order = RadiologyServiceRequestHelper.FindOrder(resource, orders);
+                if (order == null)
+                    throw new RadiologyServiceRequestException("Radiology ServiceRequest must identify its order and sequence before sending.");
+                if (!string.Equals((string)resource["encounter"]?["reference"], "Encounter/" + log.EncounterID,
+                    StringComparison.OrdinalIgnoreCase))
+                    throw new RadiologyServiceRequestException("Radiology ServiceRequest encounter does not match this registration.");
+
+                if (importResponse)
+                {
+                    if (order.ResultID.HasValue) continue;
+                    var responseId = responses != null && index < responses.Count
+                        ? RadiologyServiceRequestHelper.ResponseId(responses[index]) : null;
+                    Guid id;
+                    if (!Guid.TryParse(responseId, out id))
+                        throw new RadiologyServiceRequestException("Successful ILP radiology response has no ServiceRequest ID. Check the result before retrying.");
+                    order.ResultID = id;
+                    order.PostData = resource.ToString(Newtonsoft.Json.Formatting.None);
+                    order.ErrorResponse = string.Empty;
+                    order.LastUpdateDateTime = DateTime.Now;
+                    order.LastUpdateByUserID = AppSession.UserLogin.UserID;
+                    SetResultIndexNo(order);
+                    order.Save();
+                }
+                else
+                {
+                    if (!order.ResultID.HasValue)
+                        order = FindAndSaveRemoteRadiologyRequest(log.EncounterID.ToString(), order.Category, order.Code, ref accessToken) ?? order;
+                    if (order.ResultID.HasValue)
+                        RadiologyServiceRequestHelper.ReuseResource(entry, order.ResultID.Value);
+                }
+            }
+            if (!importResponse)
+                preparation.PostData = bundle.ToString(Newtonsoft.Json.Formatting.None);
         }
 
         private void SyncKeSSLama(SatuSehatILPPreparation ssp, SatuSehatILPTemplateDetail sstd, string errMsg)
@@ -18349,7 +18586,7 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
         }
 
         #region RAD
-        private string EncounterAndRadOrderPost(string registrationNo)
+        private string EncounterAndRadOrderPost(string registrationNo, string transactionNo = null)
         {
             string accessToken = string.Empty;
             Registration reg = null;
@@ -18365,7 +18602,9 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
             {
                 var dtbDiagnosisResult = PostDiagnosis(reg, patSs, encounterId, ref accessToken);
 
-                PostServiceRequestRad(reg, patSs, parMedicSs, encounterId, ref accessToken);
+                // Realization sends the selected order below after resolving the encounter.
+                if (string.IsNullOrEmpty(transactionNo))
+                    PostServiceRequestRad(reg, patSs, parMedicSs, encounterId, ref accessToken);
             }
             return encounterId;
         }
@@ -18378,27 +18617,34 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
             var tc = new TransCharges();
             if (!tc.LoadByPrimaryKey(radOrderNo)) return OrderRadInfVal("error", "10", "Rad Order not found");
 
+            var reg = new Registration();
+            if (!reg.LoadByPrimaryKey(tc.RegistrationNo)) return OrderRadInfVal("error", "10", "Registration not found");
+
             var encounterId = string.Empty;
             var satuSehatLog = new SatuSehatKunjungan();
-            if (satuSehatLog.LoadByPrimaryKey(tc.RegistrationNo))
+            var hasEncounterLog = satuSehatLog.LoadByPrimaryKey(tc.RegistrationNo);
+            if (reg.SRRegistrationType == AppConstant.RegistrationType.InPatient)
+            {
+                var error = RadiologyServiceRequestHelper.InpatientEncounterError(hasEncounterLog ? satuSehatLog : null);
+                if (!string.IsNullOrEmpty(error)) return OrderRadInfVal("error", "10", error);
+                encounterId = satuSehatLog.EncounterID.ToString();
+            }
+            else if (hasEncounterLog)
             {
                 if (satuSehatLog.EncounterID != null)
                 {
                     encounterId = satuSehatLog.EncounterID.ToString();
                 }
                 else
-                    encounterId = EncounterAndRadOrderPost(tc.RegistrationNo);
+                    encounterId = EncounterAndRadOrderPost(tc.RegistrationNo, radOrderNo);
             }
             else
             {
-                encounterId = EncounterAndRadOrderPost(tc.RegistrationNo);
+                encounterId = EncounterAndRadOrderPost(tc.RegistrationNo, radOrderNo);
             }
 
             if (!string.IsNullOrEmpty(encounterId))
             {
-                var reg = new Registration();
-                reg.LoadByPrimaryKey(tc.RegistrationNo);
-
                 var satuSehatBridgingType = AppParameter.GetParameterValue(AppParameter.ParameterItem.SatuSehatBridgingTypeID);
 
                 var patSs = new PatientBridging();
@@ -18411,10 +18657,16 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
                 parMedicSs = new ParamedicBridging();
                 if (!parMedicSs.Load((pbQr))) return OrderRadInfVal("error", "10", "Requester bridging not found");
 
-                // Selalu post ServiceRequest radiologi, baik encounter baru maupun yang sudah ada
-                // PostServiceRequestRad internal sudah cek apakah item sudah pernah dikirim (ResultID != null)
+                // Import successful ILP requests before checking the per-item realization log.
+                var preparations = new SatuSehatILPPreparationCollection();
+                preparations.Query.Where(preparations.Query.RegistrationNo == reg.RegistrationNo,
+                    preparations.Query.TemplateID == 100, preparations.Query.TestNo == "10.2.2.01",
+                    preparations.Query.IsSent == true, preparations.Query.IsError == false);
+                preparations.LoadAll();
                 string accessToken = string.Empty;
-                PostServiceRequestRad(reg, patSs, parMedicSs, encounterId, ref accessToken);
+                foreach (var preparation in preparations)
+                    SynchronizeRadiologyServiceRequests(preparation, true, ref accessToken);
+                PostServiceRequestRad(reg, patSs, parMedicSs, encounterId, ref accessToken, radOrderNo);
 
                 return OrderRadInfVal("success", "", "", encounterId, patSs.BridgingID, patSs.BridgingName, parMedicSs.BridgingID, parMedicSs.BridgingName, org.ParameterValue);
             }
