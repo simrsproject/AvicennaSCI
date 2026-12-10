@@ -90,14 +90,15 @@ namespace Temiang.Avicenna.Util
             if (!template.LoadByPrimaryKey(100, "02.1", 1))
                 throw new Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestException("Inpatient admission template (100 / 02.1 / 1) not found");
 
-            var preparation = SatuSehatPreparation(registrationNo, 100, "02.1", 1, 2).Single();
+            var preparations = SatuSehatPreparation(registrationNo, 100, "02.1", 1, 2);
+            var preparation = preparations.Single();
             var error = ValidateSatuSehatILPPreparation(preparation);
             if (!string.IsNullOrEmpty(error))
             {
                 preparation.IsError = true;
                 preparation.IsSent = false;
                 preparation.RespondData = error;
-                preparation.Save();
+                preparations.Save();
                 throw new Temiang.Avicenna.Bridging.SatuSehat.RadiologyServiceRequestException("Inpatient admission data is incomplete: " + error);
             }
 
@@ -105,7 +106,7 @@ namespace Temiang.Avicenna.Util
             // The shared sender rechecks local/remote encounters before POST,
             // including a task previously accepted with a lost local EncounterID.
             var sent = new Temiang.Avicenna.Bridging.SatuSehat.Utils().SendToSatuSehat(preparation, template, ref accessToken);
-            preparation.Save();
+            preparations.Save();
             if (!sent || preparation.IsError == true)
             {
                 var message = string.IsNullOrWhiteSpace(preparation.RespondData)
