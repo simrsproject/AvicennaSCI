@@ -21,6 +21,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
             // Entri ditambah dari halaman detail, bukan dari toolbar list.
             ToolBarMenuAdd.Visible = false;
+            ToolBarMenuEdit.Visible = false;
             ToolBarMenuSearch.Visible = false;
         }
 

@@ -83,11 +83,17 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         public static void DeleteItem(long itemID)
         {
-            var item = new AdmedikaDailyMonitoringItem();
-            if (!item.LoadByPrimaryKey(itemID) || item.IsSent == true) return;
+            var query = new AdmedikaDailyMonitoringItemQuery("a");
+            query.Where(query.AdmedikaDailyMonitoringItemID == itemID);
+
+            var collection = new AdmedikaDailyMonitoringItemCollection();
+            collection.Load(query);
+
+            var item = collection.FirstOrDefault();
+            if (item == null || item.IsSent == true) return;
 
             item.MarkAsDeleted();
-            item.Save();
+            collection.Save();
         }
 
         /// <summary>
@@ -99,13 +105,19 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
         {
             if (header == null || claim == null) return;
 
-            var existing = GetItems(header.AdmedikaDailyMonitoringID ?? 0);
-            foreach (var item in existing.Where(x => string.Equals(x.SourceType, SourceAuto,
-                         StringComparison.OrdinalIgnoreCase)))
-            {
+            var autoQuery = new AdmedikaDailyMonitoringItemQuery("a");
+            autoQuery.Where(
+                autoQuery.AdmedikaDailyMonitoringID == (header.AdmedikaDailyMonitoringID ?? 0),
+                autoQuery.SourceType == SourceAuto);
+
+            var autoItems = new AdmedikaDailyMonitoringItemCollection();
+            autoItems.Load(autoQuery);
+
+            foreach (var item in autoItems)
                 item.MarkAsDeleted();
-                item.Save();
-            }
+
+            if (autoItems.Count > 0)
+                autoItems.Save();
 
             if (registration != null)
             {
@@ -319,7 +331,14 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             if (!string.IsNullOrWhiteSpace(claim.RegistrationNo))
                 registration.LoadByPrimaryKey(claim.RegistrationNo);
 
-            var pending = items
+            var itemQuery = new AdmedikaDailyMonitoringItemQuery("a");
+            itemQuery.Where(itemQuery.AdmedikaDailyMonitoringID == (header.AdmedikaDailyMonitoringID ?? 0));
+            itemQuery.OrderBy(itemQuery.SeqNo.Ascending, itemQuery.AdmedikaDailyMonitoringItemID.Ascending);
+
+            var itemCollection = new AdmedikaDailyMonitoringItemCollection();
+            itemCollection.Load(itemQuery);
+
+            var pending = itemCollection
                 .Where(x => x.IsSent != true && !string.IsNullOrWhiteSpace(x.Remarks))
                 .ToList();
 
@@ -368,8 +387,9 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                               status.StartsWith("Success", StringComparison.OrdinalIgnoreCase);
                 item.LastUpdateDateTime = DateTime.Now;
                 item.LastUpdateByUserID = AppSession.UserLogin.UserID;
-                item.Save();
             }
+
+            itemCollection.Save();
 
             header.IsSent = true;
             header.SentDateTime = DateTime.Now;

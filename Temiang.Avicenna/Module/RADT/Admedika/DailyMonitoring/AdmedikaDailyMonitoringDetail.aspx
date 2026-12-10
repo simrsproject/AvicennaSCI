@@ -4,6 +4,19 @@
 
 <%@ Register Assembly="Telerik.Web.UI" Namespace="Telerik.Web.UI" TagPrefix="telerik" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
+    <script type="text/javascript">
+        function showDmLoading() {
+            var el = document.getElementById('dmLoading');
+            if (el) el.style.display = 'flex';
+        }
+    </script>
+    <div id="dmLoading" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(255, 255, 255, .65); z-index: 9999; align-items: center; justify-content: center;">
+        <div style="background: #fff; padding: 16px 24px; border: 1px solid #ccc;
+            border-radius: 8px; font-weight: bold;">
+            Memproses...
+        </div>
+    </div>
     <div style="padding: 20px;">
         <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
@@ -98,20 +111,34 @@
                 <td class="label">Tanggal Monitoring</td>
                 <td class="entry">
                     <telerik:RadDatePicker ID="txtMonitoringDate" runat="server" Width="120px" />
-                    <asp:Button ID="btnShow" runat="server" Text="Tampilkan" OnClick="btnShow_Click" />
+                    <asp:Button ID="btnShow" runat="server" Text="Tampilkan" OnClick="btnShow_Click"
+                        OnClientClick="showDmLoading();" />
                 </td>
                 <td style="text-align: right; white-space: nowrap;">
-                    <asp:Button ID="btnPull" runat="server" Text="Tarik Data" OnClick="btnPull_Click" />
+                    <asp:Button ID="btnPull" runat="server" Text="Tarik Data" OnClick="btnPull_Click"
+                        OnClientClick="showDmLoading();" />
                     &nbsp;
-                    <telerik:RadComboBox ID="cboCategory" runat="server" Width="180px" />
-                    <asp:Button ID="btnAddEntry" runat="server" Text="Tambah Entri" OnClick="btnAddEntry_Click" />
-                    &nbsp;
-                    <asp:Button ID="btnSave" runat="server" Text="Simpan" OnClick="btnSave_Click" />
-                    &nbsp;
-                    <asp:Button ID="btnSend" runat="server" Text="Kirim Monitoring" OnClick="btnSend_Click" />
+                    <asp:Button ID="btnSend" runat="server" Text="Kirim Monitoring" OnClick="btnSend_Click"
+                        OnClientClick="showDmLoading();" />
                 </td>
             </tr>
         </table>
+
+        <asp:Panel ID="pnlManualEntry" runat="server" GroupingText="Entri Manual" Width="100%">
+            <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                    <td class="label">Kategori</td>
+                    <td class="entry">
+                        <telerik:RadComboBox ID="cboCategory" runat="server" Width="220px" />
+                        <asp:Button ID="btnAddEntry" runat="server" Text="Tambah Entri" OnClick="btnAddEntry_Click"
+                            OnClientClick="showDmLoading();" />
+                        &nbsp;
+                        <asp:Button ID="btnSave" runat="server" Text="Simpan" OnClick="btnSave_Click"
+                            OnClientClick="showDmLoading();" />
+                    </td>
+                </tr>
+            </table>
+        </asp:Panel>
 
         <br />
         <asp:Repeater ID="rptEntries" runat="server" OnItemCommand="rptEntries_ItemCommand"

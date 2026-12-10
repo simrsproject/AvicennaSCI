@@ -88,12 +88,69 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            ApplyMonitoringDateRange();
+
             if (IsPostBack) return;
 
-            txtMonitoringDate.SelectedDate = DateTime.Today;
             LoadDetail();
+            txtMonitoringDate.SelectedDate = ClampMonitoringDate(DateTime.Today);
             BindEntries();
             BindHistory();
+        }
+
+        private void ApplyMonitoringDateRange()
+        {
+            var min = GetMonitoringMinDate();
+            var max = GetMonitoringMaxDate();
+
+            txtMonitoringDate.MinDate = min;
+            txtMonitoringDate.MaxDate = max;
+        }
+
+        private DateTime GetMonitoringMinDate()
+        {
+            var registration = CurrentRegistration;
+            return registration != null && registration.RegistrationDate.HasValue
+                ? registration.RegistrationDate.Value.Date
+                : DateTime.Today;
+        }
+
+        private DateTime GetMonitoringMaxDate()
+        {
+            var min = GetMonitoringMinDate();
+            var registration = CurrentRegistration;
+
+            var max = registration != null && registration.DischargeDate.HasValue
+                ? registration.DischargeDate.Value.Date
+                : DateTime.Today;
+
+            return max < min ? min : max;
+        }
+
+        private DateTime ClampMonitoringDate(DateTime value)
+        {
+            var min = GetMonitoringMinDate();
+            var max = GetMonitoringMaxDate();
+
+            if (value < min) return min;
+            if (value > max) return max;
+
+            return value;
+        }
+
+        private bool EnsureValidMonitoringDate()
+        {
+            var min = GetMonitoringMinDate();
+            var max = GetMonitoringMaxDate();
+            var selected = SelectedDate;
+
+            if (selected >= min && selected <= max) return true;
+
+            txtMonitoringDate.SelectedDate = selected < min ? min : max;
+            ShowInformationHeader(string.Format(
+                "Tanggal monitoring harus antara {0:dd/MM/yyyy} dan {1:dd/MM/yyyy}.", min, max));
+
+            return false;
         }
 
         protected override void OnLoadComplete(EventArgs e)
@@ -111,6 +168,11 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             ToolBarMenuUnApproval.Visible = false;
             ToolBarMenuVoid.Visible = false;
             ToolBarMenuUnVoid.Visible = false;
+
+            // Halaman ini selalu dalam mode entri. BasePageDetail menonaktifkan
+            // RadComboBox/RadDatePicker ketika DataMode masih Read.
+            cboCategory.Enabled = true;
+            txtMonitoringDate.Enabled = true;
         }
 
         private void LoadDetail()
@@ -325,6 +387,13 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnShow_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate())
+            {
+                BindEntries();
+                BindHistory();
+                return;
+            }
+
             SaveEntries();
             BindEntries();
             BindHistory();
@@ -332,6 +401,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnPull_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate()) return;
+
             SaveEntries();
 
             var header = EnsureHeader();
@@ -345,6 +416,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnAddEntry_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate()) return;
+
             SaveEntries();
 
             int categoryCode;
@@ -359,6 +432,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnSave_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate()) return;
+
             SaveEntries();
             BindEntries();
             BindHistory();
@@ -367,6 +442,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnSend_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate()) return;
+
             SaveEntries();
 
             var header = AdmedikaDailyMonitoringHelper.GetHeader(ClaimTransactionID, SelectedDate);
@@ -424,7 +501,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
                 return;
 
-            txtMonitoringDate.SelectedDate = date;
+            txtMonitoringDate.SelectedDate = ClampMonitoringDate(date);
             BindEntries();
         }
 
