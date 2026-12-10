@@ -138,6 +138,15 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var category = AdmedikaDailyMonitoringCategory.Get(categoryCode);
             var items = GetItems(header.AdmedikaDailyMonitoringID ?? 0);
 
+            var normalizedRemarks = remarks.Trim();
+
+            // Jangan tambahkan entri AUTO yang sama persis (kategori + keterangan)
+            // dengan entri yang sudah ada pada header/tanggal ini.
+            if (items.Any(x => x.CategoryCode == categoryCode &&
+                               string.Equals((x.Remarks ?? string.Empty).Trim(), normalizedRemarks,
+                                   StringComparison.OrdinalIgnoreCase)))
+                return;
+
             var item = new AdmedikaDailyMonitoringItem
             {
                 AdmedikaDailyMonitoringID = header.AdmedikaDailyMonitoringID,
@@ -146,7 +155,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 FormCode = string.IsNullOrWhiteSpace(formCode)
                     ? (category == null ? null : category.DefaultFormCode)
                     : formCode,
-                Remarks = remarks.Trim(),
+                Remarks = normalizedRemarks,
                 EntryDateTime = DateTime.Now,
                 SourceType = SourceAuto,
                 IsSent = false,
