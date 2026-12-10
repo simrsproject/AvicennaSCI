@@ -109,12 +109,11 @@
         <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
                 <td class="label">Tanggal Monitoring</td>
-                <td class="entry">
+                <td class="entry" colspan="2">
                     <telerik:RadDatePicker ID="txtMonitoringDate" runat="server" Width="120px" />
                     <asp:Button ID="btnShow" runat="server" Text="Tampilkan" OnClick="btnShow_Click"
                         OnClientClick="showDmLoading();" />
-                </td>
-                <td style="text-align: right; white-space: nowrap;">
+                    &nbsp;
                     <asp:Button ID="btnPull" runat="server" Text="Tarik Data" OnClick="btnPull_Click"
                         OnClientClick="showDmLoading();" />
                     &nbsp;

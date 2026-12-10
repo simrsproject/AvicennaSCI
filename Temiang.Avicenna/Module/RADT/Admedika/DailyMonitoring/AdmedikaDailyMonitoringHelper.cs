@@ -282,7 +282,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var master = new ItemQuery("c");
 
             query.InnerJoin(item).On(query.PrescriptionNo == item.PrescriptionNo);
-            item.InnerJoin(master).On(item.ItemID == master.ItemID);
+            query.InnerJoin(master).On(item.ItemID == master.ItemID);
             query.Select(
                 master.ItemName,
                 item.ItemQtyInString,
