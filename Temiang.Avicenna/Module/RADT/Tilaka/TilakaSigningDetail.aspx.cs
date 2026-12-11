@@ -89,58 +89,135 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
 
         protected void btnCheck_OnClick(object sender, EventArgs e)
         {
-            var config = new TilakaConfig();
-            if (!config.IsQuickSignConfigured)
+            var step = "memuat konfigurasi";
+
+            try
             {
-                lblMessage.Text = TilakaAlertHtml.Error("Quick Sign belum dikonfigurasi (TilakaLiteBaseUrl kosong).");
-                return;
+                var config = new TilakaConfig();
+                if (!config.IsQuickSignConfigured)
+                {
+                    lblMessage.Text = TilakaAlertHtml.Error(
+                        "Quick Sign belum dikonfigurasi: TilakaLiteBaseUrl kosong.");
+                    return;
+                }
+
+                if (!IsValidHttpUrl(config.LiteBaseUrl))
+                {
+                    lblMessage.Text = TilakaAlertHtml.Error(
+                        "TilakaLiteBaseUrl tidak valid: " + config.LiteBaseUrl);
+                    return;
+                }
+
+                if (!IsValidHttpUrl(config.BaseUrl))
+                {
+                    lblMessage.Text = TilakaAlertHtml.Error(
+                        "TilakaBaseUrl tidak valid: " + config.BaseUrl);
+                    return;
+                }
+
+                step = "mencari request";
+                var repository = new TilakaQuickSignRepository();
+                var record = repository.FindByRequestId(RequestID);
+                if (record == null)
+                {
+                    lblMessage.Text = TilakaAlertHtml.Error(
+                        "Data request tidak ditemukan: " + RequestID);
+                    return;
+                }
+
+                step = "memuat signer";
+                var signers = repository.LoadSigners(record.QuickSignRequestID);
+                if (signers == null || signers.Count == 0)
+                {
+                    lblMessage.Text = TilakaAlertHtml.Error(
+                        "Signer untuk request ini tidak ditemukan.");
+                    return;
+                }
+
+                step = "membuat service Tilaka";
+                var service = TilakaQuickSignServiceFactory.Create(config);
+
+                step = "memanggil checksignstatus";
+                var status = service.CheckSignStatus(record.RequestID);
+
+                string message;
+                if (!service.IsOk(status, out message))
+                {
+                    var detail = "Cek Status ke Tilaka Lite gagal.";
+                    if (!string.IsNullOrWhiteSpace(message))
+                        detail += " " + message;
+                    if (status != null && status.HttpStatus > 0)
+                        detail += " (HTTP " + status.HttpStatus + ")";
+
+                    lblMessage.Text = TilakaAlertHtml.Error(detail);
+                    return;
+                }
+
+                step = "menerapkan status";
+                ApplyStatus(record, signers, status);
+
+                var state = TilakaQuickSignState.Evaluate(record, signers);
+                if (state == TilakaQuickSignConstant.RequestStatus.Completed)
+                    TryDownload(record, config, signers);
+
+                if (state == TilakaQuickSignConstant.RequestStatus.Completed
+                    && !string.IsNullOrWhiteSpace(record.SignedFilePath))
+                {
+                    record.Status = TilakaQuickSignConstant.RequestStatus.Completed;
+                    record.IsActive = false;
+                    record.CompletedDateTime = DateTime.Now;
+                }
+                else if (state == TilakaQuickSignConstant.RequestStatus.Failed)
+                {
+                    record.Status = TilakaQuickSignConstant.RequestStatus.Failed;
+                    record.IsActive = false;
+                    record.CompletedDateTime = DateTime.Now;
+                }
+                else
+                {
+                    record.Status = TilakaQuickSignConstant.RequestStatus.InProgress;
+                    record.IsActive = true;
+                }
+
+                record.LastUpdateByUserID = AppSession.UserLogin.UserID;
+
+                step = "menyimpan status";
+                repository.Save(record, signers);
+
+                var resultMessage = BuildCheckStatusMessage(record, state);
+
+                step = "memuat ulang data";
+                try
+                {
+                    LoadData();
+                }
+                catch (Exception ex)
+                {
+                    resultMessage = TilakaAlertHtml.Error(
+                        "Status tersimpan, tetapi gagal memuat ulang data: "
+                        + GetErrorMessage(ex));
+                }
+
+                lblMessage.Text = resultMessage;
             }
-
-            var repository = new TilakaQuickSignRepository();
-            var record = repository.FindByRequestId(RequestID);
-            if (record == null) return;
-
-            var signers = repository.LoadSigners(record.QuickSignRequestID);
-            var service = TilakaQuickSignServiceFactory.Create(config);
-            var status = service.CheckSignStatus(record.RequestID);
-
-            string message;
-            if (!service.IsOk(status, out message))
+            catch (Exception ex)
             {
-                lblMessage.Text = TilakaAlertHtml.Error(message);
-                return;
+                lblMessage.Text = TilakaAlertHtml.Error(
+                    "Cek Status gagal saat " + step + ": " + GetErrorMessage(ex));
             }
+        }
 
-            ApplyStatus(record, signers, status);
+        private static bool IsValidHttpUrl(string value)
+        {
+            Uri uri;
+            return Uri.TryCreate(value, UriKind.Absolute, out uri)
+                   && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        }
 
-            var state = TilakaQuickSignState.Evaluate(record, signers);
-            if (state == TilakaQuickSignConstant.RequestStatus.Completed)
-                TryDownload(record, config, signers);
-
-            if (state == TilakaQuickSignConstant.RequestStatus.Completed
-                && !string.IsNullOrWhiteSpace(record.SignedFilePath))
-            {
-                record.Status = TilakaQuickSignConstant.RequestStatus.Completed;
-                record.IsActive = false;
-                record.CompletedDateTime = DateTime.Now;
-            }
-            else if (state == TilakaQuickSignConstant.RequestStatus.Failed)
-            {
-                record.Status = TilakaQuickSignConstant.RequestStatus.Failed;
-                record.IsActive = false;
-                record.CompletedDateTime = DateTime.Now;
-            }
-            else
-            {
-                record.Status = TilakaQuickSignConstant.RequestStatus.InProgress;
-                record.IsActive = true;
-            }
-
-            record.LastUpdateByUserID = AppSession.UserLogin.UserID;
-            repository.Save(record, signers);
-
-            lblMessage.Text = BuildCheckStatusMessage(record, state);
-            LoadData();
+        private static string GetErrorMessage(Exception ex)
+        {
+            var message = ex.GetBaseException().Message;
+            return string.IsNullOrWhiteSpace(message) ? ex.Message : message;
         }
 
         private static string BuildCheckStatusMessage(TilakaQuickSignRecord record, string state)
