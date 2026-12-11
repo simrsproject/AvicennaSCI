@@ -890,7 +890,9 @@ namespace Temiang.Avicenna.Module.Charges
                 bool isInpatientOrEmergency =
                     string.Equals(sourceRegistrationType, "IPR", StringComparison.OrdinalIgnoreCase)
                     ||
-                    string.Equals(sourceRegistrationType, "EMR", StringComparison.OrdinalIgnoreCase);
+                    string.Equals(sourceRegistrationType, "EMR", StringComparison.OrdinalIgnoreCase)
+                    ||
+                    string.Equals(sourceRegistrationType, "MCU", StringComparison.OrdinalIgnoreCase);
 
                 // =========================================
                 // VISIT QUEUE - RSI
