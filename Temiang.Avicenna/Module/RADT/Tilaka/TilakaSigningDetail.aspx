@@ -45,7 +45,7 @@
 
     <br />
     <asp:Button ID="btnCheck" runat="server" Text="Cek Status" OnClick="btnCheck_OnClick"
-        CausesValidation="false" UseSubmitBehavior="true"
-        OnClientClick="this.value='Memeriksa...'; this.style.cursor='wait'; return true;" />
+        CausesValidation="false" UseSubmitBehavior="false"
+        OnClientClick="this.value='Memeriksa...'; this.style.cursor='wait';" />
     <asp:Literal ID="lblMessage" runat="server" EnableViewState="false" />
 </asp:Content>
