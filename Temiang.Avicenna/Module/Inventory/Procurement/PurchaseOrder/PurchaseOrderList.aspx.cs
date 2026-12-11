@@ -300,7 +300,12 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
                 if (cboSearchStatus.SelectedValue == "1")
                     query.Where(query.IsApproved == true);
                 if (cboSearchStatus.SelectedValue == "2")
-                    query.Where(query.IsClosed == false);
+                    {
+                        query.Where(
+                            query.IsClosed == false,
+                            query.IsVoid == false
+                        );
+                    }
                 if (cboSearchStatus.SelectedValue == "3")
                     query.Where(query.IsClosed == true);
                 if (cboSearchStatus.SelectedValue == "4")
@@ -729,6 +734,14 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
         //    }
         //}
 
+        private void ApplyPurchaseRequestConsignmentFilter(ItemTransactionQuery query)
+        {
+            if (Request.QueryString["cons"] == "1")
+                query.Where(query.IsConsignment == true);
+            else
+                query.Where(query.Or(query.IsConsignment.IsNull(), query.IsConsignment == false));
+        }
+
         private int CountPurchaseRequestPendings()
         {
             var query = new ItemTransactionQuery("a");
@@ -835,12 +848,7 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
                 );
             }
 
-            if (Request.QueryString["cons"] == "1")
-            {
-                query.Where(
-                    query.IsConsignment == true
-                );
-            }
+            ApplyPurchaseRequestConsignmentFilter(query);
 
             var iCount = System.Convert.ToInt32(query.LoadDataTable().Rows[0][0]);
             return iCount;
@@ -1010,12 +1018,7 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
                 );
             }
 
-            if (Request.QueryString["cons"] == "1")
-            {
-                query.Where(
-                    query.IsConsignment == true
-                );
-            }
+            ApplyPurchaseRequestConsignmentFilter(query);
 
             var orderBy =
                 AppSession.Parameter.PurchaseRequestOutstandingListOrderBy[0]
@@ -1205,6 +1208,7 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
         {
             SaveValueToCookie();
 
+            grdListPr.CurrentPageIndex = 0;
             grdListPr.Rebind();
         }
 
