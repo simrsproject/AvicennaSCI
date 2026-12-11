@@ -1,9 +1,10 @@
 ﻿using System;
-using System.Linq;
 using System.Data;
-using Telerik.Web.UI;
+using System.Linq;
 using Telerik.Web.Data.Extensions;
+using Telerik.Web.UI;
 using Temiang.Avicenna.BusinessObject;
+using Temiang.Avicenna.BusinessObject.Generated;
 using Temiang.Avicenna.BusinessObject.Reference;
 using Temiang.Avicenna.Common;
 using Temiang.Dal.DynamicQuery;
@@ -863,35 +864,170 @@ namespace Temiang.Avicenna.Module.Charges
 
                 entity.Save();
 
-                if (string.Equals(
+
+
+                // =========================================
+                // CEK REGISTRATION TYPE DARI REGISTRASI SUMBER
+                // =========================================
+                var sourceRegistration = new Registration();
+
+                if (!sourceRegistration.LoadByPrimaryKey(txtRegistrationNo.Text))
+                {
+                    throw new Exception(
+                        "Registrasi sumber tidak ditemukan: " + txtRegistrationNo.Text
+                    );
+                }
+
+                string sourceRegistrationType =
+                    (sourceRegistration.SRRegistrationType ?? string.Empty).Trim();
+
+                bool isRSI = string.Equals(
                     AppSession.Parameter.HealthcareID,
                     "RSI",
-                    StringComparison.OrdinalIgnoreCase))
+                    StringComparison.OrdinalIgnoreCase
+                );
+
+                bool isInpatientOrEmergency =
+                    string.Equals(sourceRegistrationType, "IPR", StringComparison.OrdinalIgnoreCase)
+                    ||
+                    string.Equals(sourceRegistrationType, "EMR", StringComparison.OrdinalIgnoreCase)
+                    ||
+                    string.Equals(sourceRegistrationType, "MCU", StringComparison.OrdinalIgnoreCase);
+
+                // =========================================
+                // VISIT QUEUE - RSI
+                // =========================================
+                if (isRSI)
                 {
-                    var visitQueue = new VisitQueue();
-                    var query = new VisitQueueQuery();
+                    string visitNo = string.Empty;
+                    string srAutoNumber = string.Empty;
 
-                    query.Where(query.RegistrationNo == txtRegistrationNo.Text);
-
-                    if (visitQueue.Load(query))
+                    if (isInpatientOrEmergency)
                     {
-                        visitQueue.ServiceUnitID = entity.ServiceUnitID;
-                        visitQueue.ParamedicID = entity.ParamedicID;
+                        // =========================================
+                        // IPR / EMR
+                        // GENERATE VISIT NO OTOMATIS
+                        // =========================================
 
-                        // Update QueueKey
-                        visitQueue.QueueKey = string.Format("{0}|{1}|{2}",
+                        string appointmentNo = sourceRegistration.AppointmentNo;
+                        string patientID = entity.PatientID;
+
+                        if (string.IsNullOrWhiteSpace(patientID))
+                        {
+                            patientID = sourceRegistration.PatientID;
+                        }
+
+                        // Generate VisitNo
+                        visitNo = VisitQueue.TakeQueueVisitPasienTitipan(
+                            entity.GuarantorID,
                             entity.ServiceUnitID,
-                            visitQueue.StageID,
-                            entity.ParamedicID);
+                            AppSession.UserLogin.UserID,
+                            DateTime.Today,
+                            appointmentNo,
+                            patientID
+                        );
 
-                        visitQueue.LastUpdated = DateTime.Now;
-                        visitQueue.UpdatedBy = AppSession.UserLogin.UserID;
+                        if (string.IsNullOrWhiteSpace(visitNo))
+                        {
+                            throw new Exception(
+                                "Gagal generate VisitNo untuk registrasi referral: "
+                                + entity.RegistrationNo
+                            );
+                        }
 
-                        visitQueue.Save();
+                        // Generate SRAutoNumber
+                        srAutoNumber = VisitQueue.GenerateSRAutoNumberPasienTitipan(
+                            entity.GuarantorID,
+                            entity.ServiceUnitID
+                        );
+
+                        if (string.IsNullOrWhiteSpace(srAutoNumber))
+                        {
+                            throw new Exception(
+                                "SRAutoNumber tidak ditemukan untuk registrasi referral: "
+                                + entity.RegistrationNo
+                            );
+                        }
+                    }
+                    else
+                    {
+                        // =========================================
+                        // OPR / REGISTRASI LAINNYA
+                        // AMBIL VISIT NO DARI ANTREAN SUMBER
+                        // =========================================
+
+                        var sourceQueues = new VisitQueueCollection();
+                        var sourceQuery = new VisitQueueQuery();
+
+                        sourceQuery.es.Top = 1;
+
+                        sourceQuery.Where(
+                            sourceQuery.RegistrationNo == txtRegistrationNo.Text
+                        );
+
+                        sourceQuery.OrderBy(
+                            sourceQuery.CreatedDate.Descending
+                        );
+
+                        sourceQueues.Load(sourceQuery);
+
+                        if (sourceQueues.Count == 0)
+                        {
+                            throw new Exception(
+                                "Antrean sumber tidak ditemukan untuk registrasi: "
+                                + txtRegistrationNo.Text
+                            );
+                        }
+
+                        var sourceQueue = sourceQueues[0];
+
+                        if (string.IsNullOrWhiteSpace(sourceQueue.VisitNo))
+                        {
+                            throw new Exception("VisitNo antrean sumber kosong.");
+                        }
+
+                        if (string.IsNullOrWhiteSpace(sourceQueue.SRAutoNumber))
+                        {
+                            throw new Exception("SRAutoNumber antrean sumber kosong.");
+                        }
+
+                        visitNo = sourceQueue.VisitNo;
+                        srAutoNumber = sourceQueue.SRAutoNumber;
+
+                        // Update status antrean sumber
+                        if (sourceQueue.Status == "WAITING")
+                        {
+                            sourceQueue.Status = "FINISHED";
+                            sourceQueues.Save();
+                        }
+                    }
+
+                    // =========================================
+                    // INSERT VISIT QUEUE UNTUK REFERNO
+                    // BERLAKU UNTUK IPR, EMR, OPR
+                    // =========================================
+
+                    var queueResult = VisitQueue.InsertVisitQueueStage(
+                        visitNo,
+                        srAutoNumber,
+                        AppSession.UserLogin.UserID,
+                        DateTime.Now,
+                        entity.ServiceUnitID,
+                        entity.ParamedicID,
+                        txtReferNo.Text,
+                        entity.PatientID
+                    );
+
+                    if (queueResult == null)
+                    {
+                        throw new Exception(
+                            "Gagal membuat VisitQueue untuk registrasi referral: "
+                            + entity.RegistrationNo
+                        );
                     }
                 }
 
-                //service unit que
+                // Service Unit Queue
                 que.Save();
 
                 //billing
