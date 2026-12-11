@@ -13,6 +13,14 @@ namespace Temiang.Avicenna.BusinessObject
 {
     public partial class ItemTransaction
     {
+        public bool LockDistributionReference(string transactionNo)
+        {
+            var pars = new esParameters();
+            pars.Add("TransactionNo", transactionNo);
+            return Load(esQueryType.Text,
+                "SELECT * FROM ItemTransaction WITH (UPDLOCK, HOLDLOCK) WHERE TransactionNo = @TransactionNo", pars);
+        }
+
         public override void Save()
         {
             // Insert ke approval level

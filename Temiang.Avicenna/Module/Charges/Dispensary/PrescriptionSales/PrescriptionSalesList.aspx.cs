@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Temiang.Avicenna.Bridging;
+using System;
 using System.Linq;
 using Temiang.Avicenna.BusinessObject;
 using Temiang.Avicenna.Common;
@@ -1033,8 +1034,27 @@ namespace Temiang.Avicenna.Module.Charges
                         {
                             case "complete":
                                 {
-                                    pres.CompleteDateTime = (new DateTime()).NowAtSqlServer();
-                                    pres.Save();
+                                    using (var transaction = new Temiang.Dal.Interfaces.esTransactionScope())
+                                    {
+                                        pres.CompleteDateTime = (new DateTime()).NowAtSqlServer();
+                                        pres.Save();
+
+                                        if (Helper.IsBpjsAntrolIntegration
+                                            && AntrolTaskQueueProcessor.PharmacyQueueEnabled)
+                                        {
+                                            var registration = new Registration();
+                                            if (registration.LoadByPrimaryKey(pres.RegistrationNo)
+                                                && !string.IsNullOrWhiteSpace(registration.AppointmentNo)
+                                                && registration.SRRegistrationType != AppConstant.RegistrationType.InPatient)
+                                            {
+                                                AntrolTaskQueueProcessor.EnqueuePharmacy(
+                                                    registration.AppointmentNo, 7,
+                                                    new DateTimeOffset(pres.CompleteDateTime.Value).ToUnixTimeMilliseconds());
+                                            }
+                                        }
+
+                                        transaction.Complete();
+                                    }
                                     grdPrescription.Rebind();
                                     break;
                                 }
