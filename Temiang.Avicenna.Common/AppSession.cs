@@ -770,6 +770,28 @@ namespace Temiang.Avicenna.Common
                 get { return Convert.ToString(GetParameterValue(AppParameter.ParameterItem.ServiceUnitRadiologyIdArray)).Split(','); }
             }
 
+            public static bool IsRadiologyServiceUnit(string serviceUnitID)
+            {
+                if (string.IsNullOrWhiteSpace(serviceUnitID)) return false;
+
+                var id = serviceUnitID.Trim();
+
+                if (string.Equals(id, (ServiceUnitRadiologyID ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+                if (string.Equals(id, (ServiceUnitRadiologyID2 ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+
+                // Daftar unit radiologi tambahan, dipisah ';'
+                var list = ServiceUnitRadiologyIDs;
+                if (!string.IsNullOrWhiteSpace(list) &&
+                    list.Split(';').Any(x => string.Equals(x.Trim(), id, StringComparison.OrdinalIgnoreCase))) return true;
+
+                // Daftar unit radiologi tambahan, dipisah ','
+                var arr = ServiceUnitRadiologyIdArray;
+                if (arr != null &&
+                    arr.Any(x => string.Equals((x ?? string.Empty).Trim(), id, StringComparison.OrdinalIgnoreCase))) return true;
+
+                return false;
+            }
+
             public static string ServiceUnitKiaId
             {
                 get { return Convert.ToString(GetParameterValue(AppParameter.ParameterItem.ServiceUnitKiaId)); }

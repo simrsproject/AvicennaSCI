@@ -2325,7 +2325,7 @@ namespace Temiang.Avicenna.Module.Charges
                 //interop radiologi
                 if (AppSession.Parameter.IsUsingRisPacsInterop)
                 {
-                    if (charges.ToServiceUnitID == _serviceUnitRadiologyID || charges.ToServiceUnitID == _serviceUnitRadiologyID2)
+                    if (AppSession.Parameter.IsRadiologyServiceUnit(charges.ToServiceUnitID))
                     {
                         var patient = new Patient();
                         patient.LoadByPrimaryKey(reg.PatientID);
