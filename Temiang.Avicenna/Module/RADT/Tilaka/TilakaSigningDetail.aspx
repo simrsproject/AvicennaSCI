@@ -4,6 +4,33 @@
 <%@ Register TagPrefix="telerik" Namespace="Telerik.Web.UI" Assembly="Telerik.Web.UI" %>
 
 <asp:Content ID="Content1" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
+    <script type="text/javascript">
+        function tilakaCheckStatusStart() {
+            var btn = document.getElementById('<%= btnCheck.ClientID %>');
+            if (btn) {
+                btn.value = 'Memeriksa...';
+                btn.style.cursor = 'wait';
+            }
+            return true;
+        }
+
+        function tilakaCheckStatusEnd() {
+            var btn = document.getElementById('<%= btnCheck.ClientID %>');
+            if (btn) {
+                btn.value = 'Cek Status';
+                btn.style.cursor = '';
+            }
+        }
+
+        if (typeof Sys !== 'undefined' && Sys.WebForms && Sys.WebForms.PageRequestManager) {
+            var prm = Sys.WebForms.PageRequestManager.getInstance();
+            if (!prm._tilakaCheckStatusHooked) {
+                prm._tilakaCheckStatusHooked = true;
+                prm.add_endRequest(tilakaCheckStatusEnd);
+            }
+        }
+    </script>
+
     <asp:HiddenField ID="hfRequestID" runat="server" />
 
     <table class="layout">
@@ -44,6 +71,7 @@
     </telerik:RadGrid>
 
     <br />
-    <asp:Button ID="btnCheck" runat="server" Text="Cek Status" OnClick="btnCheck_OnClick" />
+    <asp:Button ID="btnCheck" runat="server" Text="Cek Status" OnClick="btnCheck_OnClick"
+        OnClientClick="return tilakaCheckStatusStart();" />
     <asp:Literal ID="lblMessage" runat="server" EnableViewState="false" />
 </asp:Content>

@@ -112,9 +112,11 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             }
 
             ApplyStatus(record, signers, status);
-            TryDownload(record, config, signers);
 
             var state = TilakaQuickSignState.Evaluate(record, signers);
+            if (state == TilakaQuickSignConstant.RequestStatus.Completed)
+                TryDownload(record, config, signers);
+
             if (state == TilakaQuickSignConstant.RequestStatus.Completed
                 && !string.IsNullOrWhiteSpace(record.SignedFilePath))
             {
@@ -137,8 +139,36 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
             record.LastUpdateByUserID = AppSession.UserLogin.UserID;
             repository.Save(record, signers);
 
-            lblMessage.Text = TilakaAlertHtml.Success("Status diperbarui: " + record.Status);
+            lblMessage.Text = BuildCheckStatusMessage(record, state);
             LoadData();
+        }
+
+        private static string BuildCheckStatusMessage(TilakaQuickSignRecord record, string state)
+        {
+            if (state == TilakaQuickSignConstant.RequestStatus.Completed)
+            {
+                if (!string.IsNullOrWhiteSpace(record.SignedFilePath))
+                    return TilakaAlertHtml.Success(
+                        "Status diperbarui: Completed. PDF bertanda tangan berhasil diunduh.");
+
+                var message = "Semua signer sudah DONE, tetapi PDF belum berhasil diunduh. "
+                              + "Status request tetap InProgress.";
+                if (!string.IsNullOrWhiteSpace(record.ErrorMessage))
+                    message += " " + record.ErrorMessage;
+
+                return TilakaAlertHtml.Warning(message);
+            }
+
+            if (state == TilakaQuickSignConstant.RequestStatus.Failed)
+                return TilakaAlertHtml.Error("Status diperbarui: Failed.");
+
+            var progress = "Status diperbarui: InProgress. Masih ada signer yang belum DONE.";
+            if (!string.IsNullOrWhiteSpace(record.ErrorMessage))
+                progress += " " + record.ErrorMessage;
+
+            return string.IsNullOrWhiteSpace(record.ErrorMessage)
+                ? TilakaAlertHtml.Info(progress)
+                : TilakaAlertHtml.Warning(progress);
         }
 
         private static void ApplyStatus(TilakaQuickSignRecord record,
