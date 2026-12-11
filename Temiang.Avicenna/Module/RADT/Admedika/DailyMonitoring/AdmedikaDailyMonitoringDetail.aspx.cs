@@ -76,12 +76,25 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
             if (!IsPostBack)
             {
-                cboCategory.Items.Clear();
-                foreach (var category in AdmedikaDailyMonitoringCategory.All)
+                BindFormList();
+            }
+        }
+
+        private void BindFormList()
+        {
+            cboCategory.Items.Clear();
+
+            foreach (var group in AdmedikaDailyMonitoringForm.Groups)
+            {
+                cboCategory.Items.Add(new RadComboBoxItem("- " + group + " -", string.Empty)
+                {
+                    Enabled = false
+                });
+
+                foreach (var form in AdmedikaDailyMonitoringForm.All.Where(x => x.Group == group))
                 {
                     cboCategory.Items.Add(new RadComboBoxItem(
-                        "[" + category.Code + "] " + category.Name,
-                        category.Code.ToString(CultureInfo.InvariantCulture)));
+                        form.Code + " - " + form.Description, form.Code));
                 }
             }
         }
@@ -275,6 +288,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var table = new DataTable();
             table.Columns.Add("AdmedikaDailyMonitoringItemID", typeof(long));
             table.Columns.Add("CategoryName", typeof(string));
+            table.Columns.Add("FormCode", typeof(string));
             table.Columns.Add("Remarks", typeof(string));
             table.Columns.Add("EntryTime", typeof(string));
             table.Columns.Add("SourceType", typeof(string));
@@ -290,6 +304,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                     row["AdmedikaDailyMonitoringItemID"] = item.AdmedikaDailyMonitoringItemID ?? 0;
                     row["CategoryName"] = "[" + item.CategoryCode + "] " +
                                           AdmedikaDailyMonitoringCategory.NameOf(item.CategoryCode ?? 0);
+                    row["FormCode"] = item.FormCode ?? string.Empty;
                     row["Remarks"] = item.Remarks ?? string.Empty;
                     row["EntryTime"] = item.EntryDateTime.HasValue
                         ? item.EntryDateTime.Value.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)
@@ -420,11 +435,15 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
             SaveEntries();
 
-            int categoryCode;
-            if (!int.TryParse(cboCategory.SelectedValue, out categoryCode)) return;
+            var form = AdmedikaDailyMonitoringForm.Get(cboCategory.SelectedValue);
+            if (form == null)
+            {
+                ShowInformationHeader("Pilih form DCM terlebih dahulu.");
+                return;
+            }
 
             var header = EnsureHeader();
-            AdmedikaDailyMonitoringHelper.AddItem(header, categoryCode, null, string.Empty,
+            AdmedikaDailyMonitoringHelper.AddItem(header, form.CategoryCode, form.Code, string.Empty,
                 AdmedikaDailyMonitoringHelper.SourceManual);
 
             BindEntries();

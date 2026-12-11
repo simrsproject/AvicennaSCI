@@ -126,7 +126,7 @@
         <asp:Panel ID="pnlManualEntry" runat="server" GroupingText="Entri Manual" Width="100%">
             <table width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                    <td class="label">Kategori</td>
+                    <td class="label">Form</td>
                     <td class="entry">
                         <telerik:RadComboBox ID="cboCategory" runat="server" Width="220px" />
                         <asp:Button ID="btnAddEntry" runat="server" Text="Tambah Entri" OnClick="btnAddEntry_Click"
@@ -146,6 +146,7 @@
                 <table width="100%" cellpadding="4" cellspacing="0" border="1" style="border-collapse: collapse;">
                     <tr style="background-color: #f2f2f2; font-weight: bold;">
                         <td style="width: 180px;">Kategori</td>
+                        <td style="width: 80px;">Form Code</td>
                         <td>Keterangan</td>
                         <td style="width: 130px;">Jam</td>
                         <td style="width: 90px;">Sumber</td>
@@ -156,6 +157,7 @@
             <ItemTemplate>
                     <tr>
                         <td><%# Eval("CategoryName") %></td>
+                        <td><%# Eval("FormCode") %></td>
                         <td>
                             <asp:HiddenField ID="hdnItemID" runat="server" Value='<%# Eval("AdmedikaDailyMonitoringItemID") %>' />
                             <asp:TextBox ID="txtRemarks" runat="server" TextMode="MultiLine" Width="100%"
