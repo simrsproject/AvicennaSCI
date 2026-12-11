@@ -133,11 +133,21 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var min = GetMonitoringMinDate();
             var registration = CurrentRegistration;
 
+            if (registration != null && !IsInpatient(registration))
+                return DateTime.Today < min ? min : DateTime.Today;
+
             var max = registration != null && registration.DischargeDate.HasValue
                 ? registration.DischargeDate.Value.Date
                 : DateTime.Today;
 
             return max < min ? min : max;
+        }
+
+        private static bool IsInpatient(Registration registration)
+        {
+            return registration != null &&
+                   string.Equals(registration.SRRegistrationType,
+                       AppConstant.RegistrationType.InPatient, StringComparison.OrdinalIgnoreCase);
         }
 
         private DateTime ClampMonitoringDate(DateTime value)
@@ -212,26 +222,47 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 lblRegistrationNo.Text = Value(registration.RegistrationNo);
                 lblRegistrationDate.Text = FormatDate(registration.RegistrationDate);
 
-                var roomName = string.Empty;
-                if (!string.IsNullOrWhiteSpace(registration.RoomID))
+                if (IsInpatient(registration))
                 {
-                    var room = new ServiceRoom();
-                    if (room.LoadByPrimaryKey(registration.RoomID))
-                        roomName = room.RoomName;
+                    lblRoomCaption.Text = "Ruang / Kelas / Bed";
+
+                    var roomName = string.Empty;
+                    if (!string.IsNullOrWhiteSpace(registration.RoomID))
+                    {
+                        var room = new ServiceRoom();
+                        if (room.LoadByPrimaryKey(registration.RoomID))
+                            roomName = room.RoomName;
+                    }
+
+                    lblRoom.Text = string.Join(" / ", new[]
+                    {
+                        roomName,
+                        registration.ClassID,
+                        registration.BedID
+                    }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+                    lblDischargeDate.Text = registration.DischargeDate.HasValue
+                        ? FormatDate(registration.DischargeDate)
+                        : "-";
+
+                    lblPatientStatus.Text = registration.DischargeDate.HasValue ? "Pulang" : "Proses Rawat";
                 }
-
-                lblRoom.Text = string.Join(" / ", new[]
+                else
                 {
-                    roomName,
-                    registration.ClassID,
-                    registration.BedID
-                }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                    lblRoomCaption.Text = "Service Unit / Poliklinik";
 
-                lblDischargeDate.Text = registration.DischargeDate.HasValue
-                    ? FormatDate(registration.DischargeDate)
-                    : "-";
+                    var unitName = string.Empty;
+                    if (!string.IsNullOrWhiteSpace(registration.ServiceUnitID))
+                    {
+                        var unit = new ServiceUnit();
+                        if (unit.LoadByPrimaryKey(registration.ServiceUnitID))
+                            unitName = unit.ServiceUnitName;
+                    }
 
-                lblPatientStatus.Text = registration.DischargeDate.HasValue ? "Pulang" : "Proses Rawat";
+                    lblRoom.Text = string.IsNullOrWhiteSpace(unitName) ? "-" : unitName;
+                    lblDischargeDate.Text = "-";
+                    lblPatientStatus.Text = "Rawat Jalan";
+                }
             }
             else
             {
@@ -347,6 +378,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             table.Columns.Add("AdmedikaDailyMonitoringID", typeof(long));
             table.Columns.Add("MonitoringDate", typeof(DateTime));
             table.Columns.Add("SentDateTime", typeof(DateTime));
+            table.Columns.Add("IsSent", typeof(bool));
+            table.Columns.Add("IsSuccess", typeof(bool));
             table.Columns.Add("OkCount", typeof(string));
             table.Columns.Add("ErCount", typeof(string));
             table.Columns.Add("Message", typeof(string));
@@ -366,6 +399,9 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 row["MonitoringDate"] = header.MonitoringDate ?? DateTime.Today;
                 if (header.SentDateTime.HasValue)
                     row["SentDateTime"] = header.SentDateTime.Value;
+                row["IsSent"] = header.IsSent == true;
+                if (header.IsSuccess.HasValue)
+                    row["IsSuccess"] = header.IsSuccess.Value;
                 row["OkCount"] = header.OkCount.HasValue ? header.OkCount.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
                 row["ErCount"] = header.ErCount.HasValue ? header.ErCount.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
                 row["Message"] = header.Message ?? string.Empty;
@@ -509,6 +545,30 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 entity.LastUpdateByUserID = AppSession.UserLogin.UserID;
                 entity.Save();
             }
+        }
+
+        protected string BuildSentDateHtml(object dataItem)
+        {
+            var row = dataItem as DataRowView;
+            if (row == null) return string.Empty;
+
+            var value = row["SentDateTime"];
+            if (value == DBNull.Value) return "-";
+
+            return Convert.ToDateTime(value)
+                .ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        protected string BuildHistoryStatusHtml(object dataItem)
+        {
+            var row = dataItem as DataRowView;
+            if (row == null) return string.Empty;
+
+            var isSent = row["IsSent"] != DBNull.Value && Convert.ToBoolean(row["IsSent"]);
+            if (!isSent) return "Belum dikirim";
+
+            var isSuccess = row["IsSuccess"] != DBNull.Value && Convert.ToBoolean(row["IsSuccess"]);
+            return isSuccess ? "Terkirim" : "Gagal";
         }
 
         protected void grdHistory_ItemCommand(object source, GridCommandEventArgs e)

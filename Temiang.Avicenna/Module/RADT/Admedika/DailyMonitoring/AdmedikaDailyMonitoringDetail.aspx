@@ -49,7 +49,7 @@
                                 <td class="entry"><asp:Label ID="lblRegistrationDate" runat="server" /></td>
                             </tr>
                             <tr>
-                                <td class="label">Ruang / Kelas / Bed</td>
+                                <td class="label"><asp:Label ID="lblRoomCaption" runat="server" Text="Ruang / Kelas / Bed" /></td>
                                 <td class="entry"><asp:Label ID="lblRoom" runat="server" /></td>
                             </tr>
                             <tr>
@@ -128,7 +128,8 @@
                 <tr>
                     <td class="label">Form</td>
                     <td class="entry">
-                        <telerik:RadComboBox ID="cboCategory" runat="server" Width="220px" />
+                        <telerik:RadComboBox ID="cboCategory" runat="server" Width="300px"
+                            Filter="Contains" MarkFirstMatch="True" AllowCustomText="False" />
                         <asp:Button ID="btnAddEntry" runat="server" Text="Tambah Entri" OnClick="btnAddEntry_Click"
                             OnClientClick="showDmLoading();" />
                         &nbsp;
@@ -181,17 +182,26 @@
         </asp:Repeater>
 
         <br />
-        <div style="font-weight: bold; font-size: 13px;">Riwayat Pengiriman</div>
+        <div style="font-weight: bold; font-size: 13px;">Riwayat Monitoring Harian</div>
         <telerik:RadGrid ID="grdHistory" runat="server" OnItemCommand="grdHistory_ItemCommand"
             AutoGenerateColumns="false" ShowGroupPanel="false" GridLines="None">
             <MasterTableView DataKeyNames="AdmedikaDailyMonitoringID">
                 <Columns>
-                    <telerik:GridDateTimeColumn DataField="MonitoringDate" HeaderText="Tanggal"
+                    <telerik:GridDateTimeColumn DataField="MonitoringDate" HeaderText="Tanggal Monitoring"
                         UniqueName="MonitoringDate" DataType="System.DateTime"
-                        DataFormatString="{0:dd/MM/yyyy}" HeaderStyle-Width="100px" />
-                    <telerik:GridDateTimeColumn DataField="SentDateTime" HeaderText="Dikirim"
-                        UniqueName="SentDateTime" DataType="System.DateTime"
-                        DataFormatString="{0:dd/MM/yyyy HH:mm}" HeaderStyle-Width="130px" />
+                        DataFormatString="{0:dd/MM/yyyy}" HeaderStyle-Width="120px" />
+                    <telerik:GridTemplateColumn DataField="SentDateTime" HeaderText="Tanggal Pengiriman"
+                        UniqueName="SentDateTime" SortExpression="SentDateTime" HeaderStyle-Width="140px">
+                        <ItemTemplate>
+                            <%# BuildSentDateHtml(Container.DataItem) %>
+                        </ItemTemplate>
+                    </telerik:GridTemplateColumn>
+                    <telerik:GridTemplateColumn DataField="IsSent" HeaderText="Status"
+                        UniqueName="Status" HeaderStyle-Width="110px">
+                        <ItemTemplate>
+                            <%# BuildHistoryStatusHtml(Container.DataItem) %>
+                        </ItemTemplate>
+                    </telerik:GridTemplateColumn>
                     <telerik:GridBoundColumn DataField="OkCount" HeaderText="Ok"
                         UniqueName="OkCount" HeaderStyle-Width="60px" />
                     <telerik:GridBoundColumn DataField="ErCount" HeaderText="Er"

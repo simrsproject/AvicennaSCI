@@ -13,6 +13,14 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
         {
             ProgramID = AppConstant.Program.AdmedikaDailyMonitoring;
             UrlPageDetail = "AdmedikaDailyMonitoringDetail.aspx";
+
+            if (!IsPostBack)
+            {
+                cboRegistrationType.Items.Clear();
+                cboRegistrationType.Items.Add(new RadComboBoxItem("Semua", string.Empty));
+                cboRegistrationType.Items.Add(new RadComboBoxItem("Rawat Inap", AppConstant.RegistrationType.InPatient));
+                cboRegistrationType.Items.Add(new RadComboBoxItem("Rawat Jalan", AppConstant.RegistrationType.OutPatient));
+            }
         }
 
         protected override void OnLoadComplete(EventArgs e)
@@ -83,10 +91,27 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             return result;
         }
 
+        protected string BuildRoomHtml(object dataItem)
+        {
+            var row = dataItem as DataRowView;
+            if (row == null) return string.Empty;
+
+            if (IsInpatientRow(row))
+            {
+                var room = Convert.ToString(row["RoomName"]);
+                return string.IsNullOrWhiteSpace(room) ? "-" : room;
+            }
+
+            var unit = Convert.ToString(row["ServiceUnitName"]);
+            return string.IsNullOrWhiteSpace(unit) ? "-" : unit;
+        }
+
         protected string BuildLosHtml(object dataItem)
         {
             var row = dataItem as DataRowView;
             if (row == null) return string.Empty;
+
+            if (!IsInpatientRow(row)) return "-";
 
             var start = row["RegistrationDate"];
             if (start == DBNull.Value) return "-";
@@ -106,7 +131,17 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var row = dataItem as DataRowView;
             if (row == null) return string.Empty;
 
+            if (!IsInpatientRow(row)) return "Rawat Jalan";
+
             return row["DischargeDate"] == DBNull.Value ? "Proses Rawat" : "Pulang";
+        }
+
+        private static bool IsInpatientRow(DataRowView row)
+        {
+            if (row == null) return false;
+
+            return string.Equals(Convert.ToString(row["SRRegistrationType"]),
+                AppConstant.RegistrationType.InPatient, StringComparison.OrdinalIgnoreCase);
         }
 
         protected string BuildLastMonitoringHtml(object dataItem)
@@ -127,13 +162,16 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 var query = new AdmedikaClaimTransactionQuery("a");
                 var registration = new RegistrationQuery("b");
                 var room = new ServiceRoomQuery("c");
+                var unit = new ServiceUnitQuery("d");
 
                 query.es.WithNoLock = true;
                 registration.es.WithNoLock = true;
                 room.es.WithNoLock = true;
+                unit.es.WithNoLock = true;
 
                 query.InnerJoin(registration).On(registration.RegistrationNo == query.RegistrationNo);
                 query.LeftJoin(room).On(room.RoomID == registration.RoomID);
+                query.LeftJoin(unit).On(unit.ServiceUnitID == registration.ServiceUnitID);
 
                 query.Select(
                     query.AdmedikaClaimTransactionID,
@@ -144,6 +182,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                     query.ClID,
                     query.PatientName,
                     room.RoomName,
+                    unit.ServiceUnitName,
+                    registration.SRRegistrationType,
                     registration.DischargeDate,
                     query.ClStatus,
                     query.ClDesc,
@@ -157,11 +197,16 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                     "ORDER BY x.DiagnoseDateTime DESC) AS LastDiagnosis>"
                 );
 
-                // Daily monitoring hanya untuk klaim rawat inap (covID 01/HNS).
+                // Semua klaim dengan registrasi dan ClID (rawat inap maupun rawat jalan).
                 query.Where(
-                    query.CovID == "01",
                     query.ClID.IsNotNull(),
                     query.ClID != string.Empty);
+
+                var registrationType = cboRegistrationType.SelectedValue;
+                if (registrationType == AppConstant.RegistrationType.InPatient)
+                    query.Where(registration.SRRegistrationType == AppConstant.RegistrationType.InPatient);
+                else if (!string.IsNullOrEmpty(registrationType))
+                    query.Where("<ISNULL(b.SRRegistrationType, '') <> 'IPR'>");
 
                 if (!chkIncludeClosed.Checked)
                     query.Where(query.IsClosed == false);

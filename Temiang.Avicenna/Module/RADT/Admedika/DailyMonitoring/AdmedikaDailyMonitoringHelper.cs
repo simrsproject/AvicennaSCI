@@ -116,8 +116,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             foreach (var item in autoItems)
                 item.MarkAsDeleted();
 
-            if (autoItems.Count > 0)
-                autoItems.Save();
+            autoItems.Save();
 
             if (registration != null)
             {
@@ -138,12 +137,12 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var category = AdmedikaDailyMonitoringCategory.Get(categoryCode);
             var items = GetItems(header.AdmedikaDailyMonitoringID ?? 0);
 
-            var normalizedRemarks = remarks.Trim();
+            var normalizedRemarks = NormalizeRemarks(remarks);
 
             // Jangan tambahkan entri AUTO yang sama persis (kategori + keterangan)
             // dengan entri yang sudah ada pada header/tanggal ini.
             if (items.Any(x => x.CategoryCode == categoryCode &&
-                               string.Equals((x.Remarks ?? string.Empty).Trim(), normalizedRemarks,
+                               string.Equals(NormalizeRemarks(x.Remarks), normalizedRemarks,
                                    StringComparison.OrdinalIgnoreCase)))
                 return;
 
@@ -155,7 +154,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 FormCode = string.IsNullOrWhiteSpace(formCode)
                     ? (category == null ? null : category.DefaultFormCode)
                     : formCode,
-                Remarks = normalizedRemarks,
+                Remarks = remarks.Trim(),
                 EntryDateTime = DateTime.Now,
                 SourceType = SourceAuto,
                 IsSent = false,
@@ -165,8 +164,35 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             item.Save();
         }
 
+        private static string NormalizeRemarks(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+
+            var normalized = value.Replace("\r\n", "\n").Replace("\r", "\n");
+            var lines = normalized.Split('\n')
+                .Select(line => line.Trim());
+
+            return string.Join("\n", lines).Trim();
+        }
+
         private static void PullRoom(AdmedikaDailyMonitoring header, Registration registration, string userID)
         {
+            if (!IsInpatient(registration))
+            {
+                var unitName = string.Empty;
+                if (!string.IsNullOrWhiteSpace(registration.ServiceUnitID))
+                {
+                    var unit = new ServiceUnit();
+                    if (unit.LoadByPrimaryKey(registration.ServiceUnitID))
+                        unitName = unit.ServiceUnitName;
+                }
+
+                AddAuto(header, 1, AdmedikaConstant.DailyMonitoringFormID.DCM003C,
+                    string.IsNullOrWhiteSpace(unitName) ? string.Empty : "Unit: " + unitName, userID);
+
+                return;
+            }
+
             var roomName = string.Empty;
             if (!string.IsNullOrWhiteSpace(registration.RoomID))
             {
@@ -182,6 +208,13 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
             AddAuto(header, 1, AdmedikaConstant.DailyMonitoringFormID.DCM003C,
                 string.Join(Environment.NewLine, lines), userID);
+        }
+
+        private static bool IsInpatient(Registration registration)
+        {
+            return registration != null &&
+                   string.Equals(registration.SRRegistrationType,
+                       AppConstant.RegistrationType.InPatient, StringComparison.OrdinalIgnoreCase);
         }
 
         private static void PullPhysician(AdmedikaDailyMonitoring header, Registration registration, string userID)
