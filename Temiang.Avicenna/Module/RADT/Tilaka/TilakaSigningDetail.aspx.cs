@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Web.UI;
 using Telerik.Web.UI;
 using Temiang.Avicenna.BusinessObject;
 using Temiang.Avicenna.Common;
@@ -205,6 +206,17 @@ namespace Temiang.Avicenna.Module.RADT.Tilaka
                 lblMessage.Text = TilakaAlertHtml.Error(
                     "Cek Status gagal saat " + step + ": " + GetErrorMessage(ex));
             }
+            finally
+            {
+                ResetCheckButton();
+            }
+        }
+
+        private void ResetCheckButton()
+        {
+            ScriptManager.RegisterStartupScript(this, GetType(), "tilakaCheckStatusReset",
+                "var b=document.getElementById('" + btnCheck.ClientID + "');"
+                + "if(b){b.value='Cek Status';b.style.cursor='';}", true);
         }
 
         private static bool IsValidHttpUrl(string value)
