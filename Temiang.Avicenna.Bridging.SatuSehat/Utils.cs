@@ -17902,7 +17902,9 @@ namespace Temiang.Avicenna.Bridging.SatuSehat
             {
                 Uri page;
                 if (!Uri.TryCreate(url, UriKind.Absolute, out page) || page.Scheme != endpoint.Scheme
-                    || page.Authority != endpoint.Authority || page.AbsolutePath != endpoint.AbsolutePath
+                    || page.Authority != endpoint.Authority
+                    // SatuSehat next-page links may append a slash to the resource path.
+                    || page.AbsolutePath.TrimEnd('/') != endpoint.AbsolutePath.TrimEnd('/')
                     || !visited.Add(url))
                     throw new RadiologyServiceRequestException("Unexpected " + resourceType + " pagination link; sending was stopped.");
                 var response = RestClientGet(url, ref accessToken);
