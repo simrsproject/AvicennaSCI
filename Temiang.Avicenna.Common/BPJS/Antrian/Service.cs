@@ -49,9 +49,20 @@ namespace Temiang.Avicenna.Common.BPJS.Antrian
 
         public HttpWebRequest PopulateWebRequest(string url, Helper.WebRequestMethod method, Helper.WebRequestContentType contentType, string parameter, out string timeStamp)
         {
+            return PopulateWebRequest(url, method, contentType, parameter, out timeStamp, null);
+        }
+
+        private HttpWebRequest PopulateWebRequest(string url, Helper.WebRequestMethod method, Helper.WebRequestContentType contentType, string parameter, out string timeStamp, int? timeoutMilliseconds)
+        {
             Helper.IgnoreBadCertificates();
 
             var webrequest = (HttpWebRequest)System.Net.WebRequest.Create(url);
+            if (timeoutMilliseconds.HasValue)
+            {
+                webrequest.Timeout = timeoutMilliseconds.Value;
+                webrequest.ReadWriteTimeout = timeoutMilliseconds.Value;
+            }
+
             webrequest.Method = method.ToString();
 
             if (method != Helper.WebRequestMethod.GET) webrequest.ContentType = contentType.ToString();
@@ -334,6 +345,26 @@ namespace Temiang.Avicenna.Common.BPJS.Antrian
 
         public MetadataResponse UpdateWaktuAntrian(Update.WaktuAntrian.Request.Root root)
         {
+            if (root != null && root.Taskid >= 1 && root.Taskid <= 3
+                && AntrolTaskQueueService.AdmissionQueueEnabled)
+            {
+                AntrolTaskQueueService.EnqueueAdmission(root.Kodebooking, root.Taskid, root.Waktu);
+                return new MetadataResponse
+                {
+                    Metadata = new Metadata
+                    {
+                        Code = "200",
+                        Message = "Dicatat ke queue Antrol; belum merupakan konfirmasi diterima BPJS."
+                    }
+                };
+            }
+
+            return UpdateWaktuAntrianDirect(root);
+        }
+
+        // The worker sends the saved event without scheduling it again.
+        internal MetadataResponse UpdateWaktuAntrianDirect(Update.WaktuAntrian.Request.Root root)
+        {
             //var ws = new WebServiceAPILog();
             //var str = "<Params LIKE '%{\"kodebooking\":\"XXX\",\"taskid\":YYY%'>";
             //str = str.Replace("XXX", root.Kodebooking);
@@ -379,7 +410,7 @@ namespace Temiang.Avicenna.Common.BPJS.Antrian
                             Waktu = root.Waktu,
                             Jenisresep = root.Jenisresep
                         };
-                        return UpdateWaktuAntrian(param);
+                        return UpdateWaktuAntrianDirect(param);
                     }
                 }
                 return metadata;
@@ -440,9 +471,16 @@ namespace Temiang.Avicenna.Common.BPJS.Antrian
 
         public List.TaskId.Response.Root GetListWaktuTaskId(List.TaskId.Request.Root root)
         {
+            return GetListWaktuTaskId(root, null);
+        }
+
+        public List.TaskId.Response.Root GetListWaktuTaskId(List.TaskId.Request.Root root, int? timeoutMilliseconds)
+        {
             _url += $"antrean/getlisttask";
 
-            using (var response = PopulateWebRequest(_url, Helper.WebRequestMethod.POST, Helper.WebRequestContentType.FORM, JsonConvert.SerializeObject(root), out var timeStamp).GetResponse() as HttpWebResponse)
+            var request = PopulateWebRequest(_url, Helper.WebRequestMethod.POST, Helper.WebRequestContentType.FORM, JsonConvert.SerializeObject(root), out var timeStamp, timeoutMilliseconds);
+
+            using (var response = request.GetResponse() as HttpWebResponse)
             {
                 if (response.StatusCode != HttpStatusCode.OK) throw new Exception(String.Format("Server error (HTTP {0}: {1}).", response.StatusCode, response.StatusDescription));
 

@@ -2680,13 +2680,13 @@ namespace Temiang.Avicenna.WebService
             qr.Select(qr.Code.As("ValueField"), qr.DisplayNative.As("TextField"));
             qr.Where(qr.IsActive == true);
             if (context.Text != "[showall]")
-                qr.Where(qr.Display.Like(string.Format("%{0}%", context.Text)));
+                qr.Where(qr.DisplayNative.Like(string.Format("%{0}%", context.Text)));
 
             var srSnomedCT = context["SRSnomedCT"]?.ToString();
             if (!string.IsNullOrEmpty(srSnomedCT))
                 qr.Where(qr.SRSnomedct == srSnomedCT);
 
-            qr.OrderBy(qr.Display.Ascending);
+            qr.OrderBy(qr.DisplayNative.Ascending);
             qr.es.Top = MaxQueryRecord;
 
             var comboData = PopulateComboBoxDataItems(context, qr);
