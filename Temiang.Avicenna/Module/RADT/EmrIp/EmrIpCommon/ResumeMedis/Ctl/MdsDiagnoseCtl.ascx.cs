@@ -345,7 +345,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr.Mds.Ctl
             var wdQr = new RegistrationInfoMedicDiagnoseQuery("wd");
             wdQr.Where(wdQr.RegistrationNo == registrationNo, wdQr.IsVoid == false,
                 wdQr.SRDiagnoseType == AppParameter.GetParameterValue(AppParameter.ParameterItem.DiagnoseTypeMain));
-            wdQr.Select(wdQr.SRDiagnoseType, wdQr.DiagnoseID, wdQr.DiagnosisText, wdQr.ExternalCauseID, wdQr.IsOldCase);
+            wdQr.Select(wdQr.SRDiagnoseType, wdQr.DiagnoseID, wdQr.DiagnosisText, wdQr.ExternalCauseID, wdQr.IsOldCase, wdQr.DiagnoseSynonym);
             wdQr.OrderBy(wdQr.DiagnoseDateTime.Descending);
             wdQr.es.Top = 1;
             workDiags.Load(wdQr);
@@ -377,7 +377,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr.Mds.Ctl
                 wdQr.Where(wdQr.SequenceNo != mainSeqNo);
             wdQr.OrderBy(wdQr.SRDiagnoseType.Ascending, wdQr.DiagnoseID.Ascending, wdQr.ExternalCauseID.Ascending);
             wdQr.es.Distinct = true;
-            wdQr.Select(wdQr.SRDiagnoseType, wdQr.DiagnoseID, wdQr.DiagnosisText, wdQr.ExternalCauseID, wdQr.IsOldCase);
+            wdQr.Select(wdQr.SRDiagnoseType, wdQr.DiagnoseID, wdQr.DiagnosisText, wdQr.ExternalCauseID, wdQr.IsOldCase, wdQr.DiagnoseSynonym);
             workDiags.Load(wdQr);
             if (workDiags.Count > 0)
             {
@@ -421,7 +421,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr.Mds.Ctl
             var epDiagQr = new EpisodeDiagnoseQuery("ed");
             epDiagQr.Where(epDiagQr.RegistrationNo == registrationNo, epDiagQr.IsVoid == false,
                 epDiagQr.SRDiagnoseType == AppParameter.GetParameterValue(AppParameter.ParameterItem.DiagnoseTypeMain));
-            epDiagQr.Select(epDiagQr.SRDiagnoseType, epDiagQr.DiagnoseID, epDiagQr.DiagnosisText, epDiagQr.ExternalCauseID, epDiagQr.IsOldCase);
+            epDiagQr.Select(epDiagQr.SRDiagnoseType, epDiagQr.DiagnoseID, epDiagQr.DiagnosisText, epDiagQr.ExternalCauseID, epDiagQr.IsOldCase, epDiagQr.DiagnoseSynonym);
             epDiagQr.OrderBy(epDiagQr.CreateDateTime.Descending);
             epDiagQr.es.Top = 1;
             epDiags.Load(epDiagQr);
@@ -454,7 +454,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr.Mds.Ctl
                 epDiagQr.Where(epDiagQr.SequenceNo != mainSeqNo);
             epDiagQr.OrderBy(epDiagQr.SRDiagnoseType.Ascending, epDiagQr.DiagnoseID.Ascending, epDiagQr.ExternalCauseID.Ascending);
             epDiagQr.es.Distinct = true;
-            epDiagQr.Select(epDiagQr.SRDiagnoseType, epDiagQr.DiagnoseID, epDiagQr.DiagnosisText, epDiagQr.ExternalCauseID, epDiagQr.IsOldCase);
+            epDiagQr.Select(epDiagQr.SRDiagnoseType, epDiagQr.DiagnoseID, epDiagQr.DiagnosisText, epDiagQr.ExternalCauseID, epDiagQr.IsOldCase, epDiagQr.DiagnoseSynonym);
             epDiags.Load(epDiagQr);
             if (epDiags.Count > 0)
             {
