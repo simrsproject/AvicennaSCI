@@ -864,8 +864,6 @@ namespace Temiang.Avicenna.Module.Charges
 
                 entity.Save();
 
-
-
                 // =========================================
                 // CEK REGISTRATION TYPE DARI REGISTRASI SUMBER
                 // =========================================
@@ -905,7 +903,7 @@ namespace Temiang.Avicenna.Module.Charges
                     if (isInpatientOrEmergency)
                     {
                         // =========================================
-                        // IPR / EMR
+                        // IPR / EMR / MCU
                         // GENERATE VISIT NO OTOMATIS
                         // =========================================
 
@@ -917,7 +915,6 @@ namespace Temiang.Avicenna.Module.Charges
                             patientID = sourceRegistration.PatientID;
                         }
 
-                        // Generate VisitNo
                         visitNo = VisitQueue.TakeQueueVisitPasienTitipan(
                             entity.GuarantorID,
                             entity.ServiceUnitID,
@@ -935,7 +932,6 @@ namespace Temiang.Avicenna.Module.Charges
                             );
                         }
 
-                        // Generate SRAutoNumber
                         srAutoNumber = VisitQueue.GenerateSRAutoNumberPasienTitipan(
                             entity.GuarantorID,
                             entity.ServiceUnitID
@@ -953,7 +949,7 @@ namespace Temiang.Avicenna.Module.Charges
                     {
                         // =========================================
                         // OPR / REGISTRASI LAINNYA
-                        // AMBIL VISIT NO DARI ANTREAN SUMBER
+                        // COBA AMBIL ANTREAN SUMBER
                         // =========================================
 
                         var sourceQueues = new VisitQueueCollection();
@@ -971,40 +967,77 @@ namespace Temiang.Avicenna.Module.Charges
 
                         sourceQueues.Load(sourceQuery);
 
-                        if (sourceQueues.Count == 0)
+                        if (sourceQueues.Count > 0)
                         {
-                            throw new Exception(
-                                "Antrean sumber tidak ditemukan untuk registrasi: "
-                                + txtRegistrationNo.Text
+                            var sourceQueue = sourceQueues[0];
+
+                            if (!string.IsNullOrWhiteSpace(sourceQueue.VisitNo)
+                                && !string.IsNullOrWhiteSpace(sourceQueue.SRAutoNumber))
+                            {
+                                // Gunakan antrean sumber jika tersedia
+                                visitNo = sourceQueue.VisitNo;
+                                srAutoNumber = sourceQueue.SRAutoNumber;
+
+                                // Update status antrean sumber
+                                if (sourceQueue.Status == "WAITING")
+                                {
+                                    sourceQueue.Status = "FINISHED";
+                                    sourceQueues.Save();
+                                }
+                            }
+                        }
+
+                        // =========================================
+                        // JIKA ANTREAN SUMBER TIDAK ADA
+                        // GENERATE VISIT NO DAN SRAUTONUMBER BARU
+                        // =========================================
+
+                        if (string.IsNullOrWhiteSpace(visitNo)
+                            || string.IsNullOrWhiteSpace(srAutoNumber))
+                        {
+                            string appointmentNo = sourceRegistration.AppointmentNo;
+                            string patientID = entity.PatientID;
+
+                            if (string.IsNullOrWhiteSpace(patientID))
+                            {
+                                patientID = sourceRegistration.PatientID;
+                            }
+
+                            visitNo = VisitQueue.TakeQueueVisitPasienTitipan(
+                                entity.GuarantorID,
+                                entity.ServiceUnitID,
+                                AppSession.UserLogin.UserID,
+                                DateTime.Today,
+                                appointmentNo,
+                                patientID
                             );
-                        }
 
-                        var sourceQueue = sourceQueues[0];
+                            if (string.IsNullOrWhiteSpace(visitNo))
+                            {
+                                throw new Exception(
+                                    "Gagal generate VisitNo untuk registrasi referral: "
+                                    + entity.RegistrationNo
+                                );
+                            }
 
-                        if (string.IsNullOrWhiteSpace(sourceQueue.VisitNo))
-                        {
-                            throw new Exception("VisitNo antrean sumber kosong.");
-                        }
+                            srAutoNumber = VisitQueue.GenerateSRAutoNumberPasienTitipan(
+                                entity.GuarantorID,
+                                entity.ServiceUnitID
+                            );
 
-                        if (string.IsNullOrWhiteSpace(sourceQueue.SRAutoNumber))
-                        {
-                            throw new Exception("SRAutoNumber antrean sumber kosong.");
-                        }
-
-                        visitNo = sourceQueue.VisitNo;
-                        srAutoNumber = sourceQueue.SRAutoNumber;
-
-                        // Update status antrean sumber
-                        if (sourceQueue.Status == "WAITING")
-                        {
-                            sourceQueue.Status = "FINISHED";
-                            sourceQueues.Save();
+                            if (string.IsNullOrWhiteSpace(srAutoNumber))
+                            {
+                                throw new Exception(
+                                    "SRAutoNumber tidak ditemukan untuk registrasi referral: "
+                                    + entity.RegistrationNo
+                                );
+                            }
                         }
                     }
 
                     // =========================================
                     // INSERT VISIT QUEUE UNTUK REFERNO
-                    // BERLAKU UNTUK IPR, EMR, OPR
+                    // BERLAKU UNTUK IPR, EMR, MCU, OPR
                     // =========================================
 
                     var queueResult = VisitQueue.InsertVisitQueueStage(

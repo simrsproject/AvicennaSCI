@@ -562,35 +562,18 @@ namespace Temiang.Avicenna.Module.Charges
                                     this,
                                     this.GetType(),
                                     "alert",
-                                    $"alert('Failed To Send Service Request: Transaction {transNo} not found');",
+                                    "alert('Failed To Send Service Request: Transaction not found');",
                                     true
                                 );
                                 return;
                             }
 
-                            var result = SatuSehatHelper.SendServiceRequestToRis(charges.TransactionNo, charges.RegistrationNo);
-
-                            // Cek apakah result mengandung error
-                            if (!string.IsNullOrEmpty(result) && (result.Contains("\"severity\":\"error\"") || result.StartsWith("error:")))
-                            {
-                                ScriptManager.RegisterStartupScript(
-                                    this,
-                                    this.GetType(),
-                                    "alert",
-                                    $"alert('Failed Send Service Request: {result.Replace("'", "\\'")}');",
-                                    true
-                                );
-                            }
-                            else
-                            {
-                                ScriptManager.RegisterStartupScript(
-                                    this,
-                                    this.GetType(),
-                                    "alert",
-                                    $"alert('Success Send Service Request To SatuSehat (TRX: {charges.TransactionNo})');",
-                                    true
-                                );
-                            }
+                            var result = Temiang.Avicenna.Util.SatuSehatHelper.SendRadiologyServiceRequest(charges.TransactionNo);
+                            var message = result.IsSuccess
+                                ? $"Success Send Service Request To SatuSehat (TRX: {charges.TransactionNo})"
+                                : "Failed Send Service Request: " + result.Message;
+                            ScriptManager.RegisterStartupScript(this, GetType(), "alert",
+                                "alert(" + System.Web.HttpUtility.JavaScriptStringEncode(message, true) + ");", true);
                         }
                         catch (Exception ex)
                         {
@@ -598,29 +581,12 @@ namespace Temiang.Avicenna.Module.Charges
                                 this,
                                 this.GetType(),
                                 "alert",
-                                $"alert('Error: {ex.Message}');",
+                                "alert(" + System.Web.HttpUtility.JavaScriptStringEncode("Error: " + ex.Message, true) + ");",
                                 true
                             );
                         }
                     }
                 }
-            }
-        }
-
-        public class SatuSehatHelper
-        {
-            public static string SendServiceRequestToRis(string transactionNo, string registrationNo)
-            {
-                var tc = new TransCharges();
-                if (!tc.LoadByPrimaryKey(transactionNo)) return "error: Transaction not found";
-
-                var reg = new Registration();
-                if (!reg.LoadByPrimaryKey(registrationNo)) return "error: Registration not found";
-
-                var util = new Temiang.Avicenna.Bridging.SatuSehat.Utils();
-                var result = util.OrderRadRealization(transactionNo);
-
-                return result;
             }
         }
 
