@@ -22,6 +22,7 @@ namespace Temiang.Avicenna.Module.Charges
         private string _paramedicIdDokterLuar, _serviceUnitRadiologyID, _serviceUnitRadiologyID2, _serviceUnitLaboratoryID;
         private string _defaultTariffType, _defaultTariffClass, _guarantorRuleTypeDiscount, _guarantorRuleTypeMargin;
         private AppAutoNumberLast _amplopFilmAutoNumber, _filmNo;
+        private string _radiologySendFailureMessage;
 
         protected void Page_Init(object sender, EventArgs e)
         {
@@ -3193,10 +3194,25 @@ namespace Temiang.Avicenna.Module.Charges
                     int? x = ParamedicFeeTransChargesItemCompSettled.UpdateSettled(charges, collComp, AppSession.UserLogin.UserID);
                 }
 
-                SatusehatServiceRequestPostAndLogToRis(reg, charges.TransactionNo);
-
                 //Commit if success, Rollback if failed
                 trans.Complete();
+            }
+
+            // Persist realization before the external call so an accepted request cannot
+            // be rolled back locally by a subsequent failure in this transaction.
+            try
+            {
+                if (Temiang.Avicenna.Util.SatuSehatHelper.HasRealizedRadiologyItems(charges.TransactionNo))
+                {
+                    var result = Temiang.Avicenna.Util.SatuSehatHelper.SendRadiologyServiceRequest(charges.TransactionNo);
+                    if (!result.IsSuccess)
+                        ShowRadiologySendFailure(result.Message);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("SatuSehat radiology post-realization processing failed for transaction {0}: {1}", charges.TransactionNo, ex);
+                ShowRadiologySendFailure(ex.Message);
             }
 
             return true;
@@ -4255,7 +4271,10 @@ namespace Temiang.Avicenna.Module.Charges
 
         public override string OnGetAdditionalJavaScriptCloseAndApply()
         {
-            return "oWnd.argument.command = 'rebind'";
+            var script = "oWnd.argument.command = 'rebind';";
+            if (!string.IsNullOrEmpty(_radiologySendFailureMessage))
+                script += "alert(" + HttpUtility.JavaScriptStringEncode(_radiologySendFailureMessage, true) + ");";
+            return script;
         }
 
         protected void btnLisSatusehat_Click(object sender, EventArgs e)
@@ -4524,14 +4543,11 @@ namespace Temiang.Avicenna.Module.Charges
         }
 
 
-        //satusehat
-        private string SatusehatServiceRequestPostAndLogToRis(Registration reg, string transactionNo)
+        private void ShowRadiologySendFailure(string message)
         {
-            var tc = new TransCharges();
-            if (!tc.LoadByPrimaryKey(transactionNo)) return "Transaction not found";
-            var util = new Temiang.Avicenna.Bridging.SatuSehat.Utils();
-            var result = util.OrderRadRealization(transactionNo);
-            return result;
+            // The master closes this dialog after a successful save. Show the
+            // warning inside CloseAndApply so it appears before the window closes.
+            _radiologySendFailureMessage = "Realization saved. Radiology ServiceRequest could not be sent. " + message;
         }
 
 
@@ -4546,19 +4562,11 @@ namespace Temiang.Avicenna.Module.Charges
                     return;
                 }
 
-                var reg = new Registration();
-                if (!reg.LoadByPrimaryKey(charges.RegistrationNo))
-                {
-                    ShowInformationHeader("Failed To Send Service Request: Registration not found");
-                    return;
-                }
+                var result = Temiang.Avicenna.Util.SatuSehatHelper.SendRadiologyServiceRequest(charges.TransactionNo);
 
-                var result = SatusehatServiceRequestPostAndLogToRis(reg, charges.TransactionNo);
-
-                // Cek apakah result mengandung error
-                if (!string.IsNullOrEmpty(result) && result.Contains("\"severity\":\"error\""))
+                if (!result.IsSuccess)
                 {
-                    ShowInformationHeader($"Failed Send Service Request: {result}");
+                    ShowInformationHeader("Failed Send Service Request: " + System.Web.HttpUtility.HtmlEncode(result.Message));
                 }
                 else
                 {
@@ -4567,7 +4575,7 @@ namespace Temiang.Avicenna.Module.Charges
             }
             catch (Exception ex)
             {
-                ShowInformationHeader("Error: " + ex.Message);
+                ShowInformationHeader("Error: " + HttpUtility.HtmlEncode(ex.Message));
             }
         }
 
