@@ -45,8 +45,9 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                     var viewingHistory = Equals(ViewState["ViewingHistory"], true);
                     lblHistoryInfo.Visible = viewingHistory;
                     btnRefresh.Text = viewingHistory ? "Back to Current Billing" : "Refresh Billing";
-                    var finalReceived = new[] { "22", "34", "36", "38", "44", "47" }.Contains(claim.ClStatus);
-                    btnInterim.Enabled = btnFinal.Enabled = !closed && !viewingHistory && !finalReceived;
+                    var finalReceived = new[] { "22", "34", "36", "44", "47" }.Contains(claim.ClStatus);
+                    btnFinal.Enabled = !closed && !viewingHistory && !finalReceived;
+                    btnInterim.Enabled = btnFinal.Enabled && claim.ClStatus != "38";
                     txtDiagnosis.ReadOnly = txtInvoice.ReadOnly = txtRemarks.ReadOnly = closed || viewingHistory;
                     dtAdmission.Enabled = dtDischarge.Enabled = dtInvoice.Enabled = !closed && !viewingHistory;
                     grdBilling.Enabled = !closed && !viewingHistory;
@@ -226,6 +227,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                     detail["IssueDate"] = (object)ParseDate(item.DateIssue, "ddMMyyyy") ?? DBNull.Value;
                     detail["Quantity"] = decimal.Parse(item.Qty, CultureInfo.InvariantCulture);
                     var gross = decimal.Parse(item.TotPrice, CultureInfo.InvariantCulture);
+                    var quantity = (decimal)detail["Quantity"];
+                    detail["UnitPrice"] = quantity == 0 ? 0 : gross / quantity;
                     var discount = decimal.Parse(item.Discount, CultureInfo.InvariantCulture) * gross / 100;
                     detail["GrossAmount"] = gross;
                     detail["DiscountAmount"] = discount;

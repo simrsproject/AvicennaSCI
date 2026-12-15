@@ -64,10 +64,26 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             }
 
             var assessment = service.PreAssessmentStatus(claim.CardNo, claim.ClID);
-            AdmedikaInpatientSubmissionStore.RecordAssessment(claimTransactionId,
-                JsonConvert.SerializeObject(new { cardNo = claim.CardNo, clID = claim.ClID }),
-                assessment, SubmissionStatus(assessment, Successful(assessment) && assessment.ClID == claim.ClID),
-                Successful(assessment) && assessment.ClID == claim.ClID ? assessment.FormFLink : null);
+            var assessmentMatches = Successful(assessment) && assessment.ClID == claim.ClID;
+            using (var transaction = new esTransactionScope())
+            {
+                AdmedikaInpatientSubmissionStore.RecordAssessment(claimTransactionId,
+                    JsonConvert.SerializeObject(new { cardNo = claim.CardNo, clID = claim.ClID }),
+                    assessment, SubmissionStatus(assessment, assessmentMatches),
+                    assessmentMatches ? assessment.FormFLink : null);
+                if (assessmentMatches && !string.IsNullOrWhiteSpace(assessment.ClStatus) &&
+                    claim.IsClosed != true && claim.ClStatus != AdmedikaConstant.ClaimStatusID.ValidClaims)
+                {
+                    claim.ClStatus = assessment.ClStatus;
+                    claim.ClDesc = assessment.ClDesc;
+                    claim.ServiceID = AdmedikaConstant.ServiceID.PreAssessmentStatus;
+                    claim.TotAmtIncurred = ParseAmount(assessment.TotAmtIncurred);
+                    claim.TotAmtApproved = ParseAmount(assessment.TotAmtApproved);
+                    claim.TotAmtNotApproved = ParseAmount(assessment.TotAmtNotApproved);
+                    claim.Save();
+                }
+                transaction.Complete();
+            }
             return BuildResult(claim.ClID, assessment, assessment.ClID, assessment.StatusText,
                 assessment.ClStatus, assessment.ClDesc, assessment.TotAmtApproved,
                 assessment.TotAmtNotApproved, assessment.FormFLink);
