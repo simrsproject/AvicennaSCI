@@ -53,9 +53,13 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             string invoiceNo, DateTime? invoiceDate, string remarks, string preparedBy)
         {
             if (billing.Rows.Count == 0) throw new InvalidOperationException("No billing items are available.");
-            if (admission > DateTime.Now || (discharge.HasValue &&
-                (discharge < admission || discharge > DateTime.Now)))
-                throw new InvalidOperationException("Check the admission and discharge dates and times.");
+            var now = DateTime.Now;
+            if (admission > now)
+                throw new InvalidOperationException("Admission date and time cannot be in the future. Check the server time if necessary.");
+            if (discharge.HasValue && discharge.Value < admission)
+                throw new InvalidOperationException("Discharge date and time cannot be before admission.");
+            if (discharge.HasValue && discharge.Value > now)
+                throw new InvalidOperationException("Discharge date and time cannot be in the future. Enter the recorded discharge time; it does not need to match the submission time.");
             if (final && (!discharge.HasValue || string.IsNullOrWhiteSpace(diagnosis)))
                 throw new InvalidOperationException("Diagnosis and discharge date are required for the final bill.");
             var groups = new List<FinalBillGroup>();
@@ -106,14 +110,15 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var claim = LoadClaim(claimId);
             if (claim.IsClosed == true || claim.ClStatus == AdmedikaConstant.ClaimStatusID.ValidClaims)
                 throw new InvalidOperationException("The claim is already completed.");
-            if (new[] { "22", "34", "36", "38", "44", "47" }.Contains(claim.ClStatus))
+            if (new[] { "22", "34", "36", "44", "47" }.Contains(claim.ClStatus) ||
+                (claim.ClStatus == "38" && bill.FinalFlag != "Y"))
                 throw new InvalidOperationException("The claim status requires assessment or document review before bill submission.");
             if (bill.ClID != claim.ClID || bill.CardNo != claim.CardNo)
                 throw new InvalidOperationException("Claim details have changed. Reload the page.");
-            var history = AdmedikaInpatientSubmissionStore.History(claimId);
-            if (history.AsEnumerable().Any(row => Convert.ToString(row["FinalFlag"]) == "Y" &&
-                Convert.ToString(row["SubmissionStatus"]) == "Succeeded"))
+            if (AdmedikaInpatientSubmissionStore.HasSuccessfulBill(claimId, "Y"))
                 throw new InvalidOperationException("The final bill has already been accepted. Check the assessment result.");
+            if (bill.FinalFlag == "Y" && !AdmedikaInpatientSubmissionStore.HasSuccessfulBill(claimId, "N"))
+                throw new InvalidOperationException("Send an interim bill successfully before sending the final bill.");
             var service = new AdmedikaService();
             if (!string.IsNullOrWhiteSpace(bill.DiagnosisCodeList))
             {

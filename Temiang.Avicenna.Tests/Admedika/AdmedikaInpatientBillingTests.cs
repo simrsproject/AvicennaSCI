@@ -24,7 +24,8 @@ namespace Temiang.Avicenna.Tests.Admedika
             return table;
         }
 
-        private static FinalBillPayload Build(DataTable billing, bool final, DateTime? discharge)
+        private static FinalBillPayload Build(DataTable billing, bool final, DateTime? discharge,
+            DateTime? admission = null)
         {
             var helper = typeof(Temiang.Avicenna.Module.RADT.Admedika.AdmedikaInpatientDialog).Assembly
                 .GetType("Temiang.Avicenna.Module.RADT.Admedika.AdmedikaInpatientHelper", true);
@@ -32,7 +33,7 @@ namespace Temiang.Avicenna.Tests.Admedika
                 .Invoke(null, new object[]
                 {
                     new AdmedikaClaimTransaction { CardNo = "0000000000000000", ClID = "TEST" },
-                    billing, "J06.9", new DateTime(2026, 1, 1), discharge, final, "TEST", null, "UAT", "tester"
+                    billing, "J06.9", admission ?? new DateTime(2026, 1, 1), discharge, final, "TEST", null, "UAT", "tester"
                 });
         }
 
@@ -65,6 +66,50 @@ namespace Temiang.Avicenna.Tests.Admedika
             Assert.AreEqual("Y", bill.FinalFlag);
             Assert.AreEqual("01012026 000000", bill.DateAdmission);
             Assert.AreEqual("03012026 101500", bill.DateDischarge);
+        }
+
+        [TestMethod]
+        public void FinalBill_AllowsSubmissionAfterDischargeWithoutChangingRecordedTime()
+        {
+            var admission = DateTime.Today.AddDays(-2).AddHours(8);
+            var discharge = DateTime.Today.AddDays(-1).AddHours(13);
+            var bill = Build(Billing(), true, discharge, admission);
+            Assert.AreEqual(discharge.ToString("ddMMyyyy HHmmss"), bill.DateDischarge);
+        }
+
+        [TestMethod]
+        public void FinalBill_RejectsDischargeBeforeAdmission()
+        {
+            AssertDateError(DateTime.Today.AddDays(-1), DateTime.Today.AddDays(-2),
+                "Discharge date and time cannot be before admission.");
+        }
+
+        [TestMethod]
+        public void FinalBill_RejectsFutureDischargeWithSpecificMessage()
+        {
+            AssertDateError(DateTime.Today.AddDays(-1), DateTime.Now.AddDays(1),
+                "Discharge date and time cannot be in the future.");
+        }
+
+        [TestMethod]
+        public void FinalBill_RejectsFutureAdmissionWithSpecificMessage()
+        {
+            AssertDateError(DateTime.Now.AddDays(1), DateTime.Now.AddDays(2),
+                "Admission date and time cannot be in the future.");
+        }
+
+        private static void AssertDateError(DateTime admission, DateTime discharge, string message)
+        {
+            try
+            {
+                Build(Billing(), true, discharge, admission);
+                Assert.Fail("Expected date validation.");
+            }
+            catch (TargetInvocationException ex)
+            {
+                Assert.IsInstanceOfType(ex.InnerException, typeof(InvalidOperationException));
+                StringAssert.StartsWith(ex.InnerException.Message, message);
+            }
         }
     }
 }

@@ -44,6 +44,16 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             return value == null || value == DBNull.Value ? 0 : Convert.ToInt64(value);
         }
 
+        public static bool HasSuccessfulBill(long claimId, string flag)
+        {
+            var parameters = Parameters(claimId);
+            parameters.Add("Flag", flag, esParameterDirection.Input, DbType.String, 1);
+            return Convert.ToInt32(new esUtility().ExecuteScalar(esQueryType.Text,
+                "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.AdmedikaInpatientSubmission " +
+                "WHERE AdmedikaClaimTransactionID=@ClaimId AND ServiceID='FINAL_BILL' " +
+                "AND FinalFlag=@Flag AND SubmissionStatus='Succeeded') THEN 1 ELSE 0 END", parameters)) == 1;
+        }
+
         public static long Begin(long claimId, string serviceId, string flag, string requestJson)
         {
             var parameters = Parameters(claimId);
@@ -62,6 +72,15 @@ IF EXISTS (SELECT 1 FROM dbo.AdmedikaInpatientSubmission WITH (UPDLOCK, HOLDLOCK
 BEGIN
     ROLLBACK TRANSACTION;
     RAISERROR('A submission is in progress, its outcome is unknown, or the final bill has already been accepted. Check submission history and claim status.',16,1);
+    RETURN;
+END;
+IF @ServiceId='FINAL_BILL' AND @Flag='Y' AND NOT EXISTS
+    (SELECT 1 FROM dbo.AdmedikaInpatientSubmission WITH (UPDLOCK, HOLDLOCK)
+     WHERE AdmedikaClaimTransactionID=@ClaimId AND ServiceID='FINAL_BILL'
+         AND FinalFlag='N' AND SubmissionStatus='Succeeded')
+BEGIN
+    ROLLBACK TRANSACTION;
+    RAISERROR('Send an interim bill successfully before sending the final bill.',16,1);
     RETURN;
 END;
 INSERT dbo.AdmedikaInpatientSubmission
