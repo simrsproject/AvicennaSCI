@@ -83,11 +83,17 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         public static void DeleteItem(long itemID)
         {
-            var item = new AdmedikaDailyMonitoringItem();
-            if (!item.LoadByPrimaryKey(itemID) || item.IsSent == true) return;
+            var query = new AdmedikaDailyMonitoringItemQuery("a");
+            query.Where(query.AdmedikaDailyMonitoringItemID == itemID);
+
+            var collection = new AdmedikaDailyMonitoringItemCollection();
+            collection.Load(query);
+
+            var item = collection.FirstOrDefault();
+            if (item == null || item.IsSent == true) return;
 
             item.MarkAsDeleted();
-            item.Save();
+            collection.Save();
         }
 
         /// <summary>
@@ -99,13 +105,18 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
         {
             if (header == null || claim == null) return;
 
-            var existing = GetItems(header.AdmedikaDailyMonitoringID ?? 0);
-            foreach (var item in existing.Where(x => string.Equals(x.SourceType, SourceAuto,
-                         StringComparison.OrdinalIgnoreCase)))
-            {
+            var autoQuery = new AdmedikaDailyMonitoringItemQuery("a");
+            autoQuery.Where(
+                autoQuery.AdmedikaDailyMonitoringID == (header.AdmedikaDailyMonitoringID ?? 0),
+                autoQuery.SourceType == SourceAuto);
+
+            var autoItems = new AdmedikaDailyMonitoringItemCollection();
+            autoItems.Load(autoQuery);
+
+            foreach (var item in autoItems)
                 item.MarkAsDeleted();
-                item.Save();
-            }
+
+            autoItems.Save();
 
             if (registration != null)
             {
@@ -126,6 +137,15 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var category = AdmedikaDailyMonitoringCategory.Get(categoryCode);
             var items = GetItems(header.AdmedikaDailyMonitoringID ?? 0);
 
+            var normalizedRemarks = NormalizeRemarks(remarks);
+
+            // Jangan tambahkan entri AUTO yang sama persis (kategori + keterangan)
+            // dengan entri yang sudah ada pada header/tanggal ini.
+            if (items.Any(x => x.CategoryCode == categoryCode &&
+                               string.Equals(NormalizeRemarks(x.Remarks), normalizedRemarks,
+                                   StringComparison.OrdinalIgnoreCase)))
+                return;
+
             var item = new AdmedikaDailyMonitoringItem
             {
                 AdmedikaDailyMonitoringID = header.AdmedikaDailyMonitoringID,
@@ -144,8 +164,35 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             item.Save();
         }
 
+        private static string NormalizeRemarks(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+
+            var normalized = value.Replace("\r\n", "\n").Replace("\r", "\n");
+            var lines = normalized.Split('\n')
+                .Select(line => line.Trim());
+
+            return string.Join("\n", lines).Trim();
+        }
+
         private static void PullRoom(AdmedikaDailyMonitoring header, Registration registration, string userID)
         {
+            if (!IsInpatient(registration))
+            {
+                var unitName = string.Empty;
+                if (!string.IsNullOrWhiteSpace(registration.ServiceUnitID))
+                {
+                    var unit = new ServiceUnit();
+                    if (unit.LoadByPrimaryKey(registration.ServiceUnitID))
+                        unitName = unit.ServiceUnitName;
+                }
+
+                AddAuto(header, 1, AdmedikaConstant.DailyMonitoringFormID.DCM003C,
+                    string.IsNullOrWhiteSpace(unitName) ? string.Empty : "Unit: " + unitName, userID);
+
+                return;
+            }
+
             var roomName = string.Empty;
             if (!string.IsNullOrWhiteSpace(registration.RoomID))
             {
@@ -161,6 +208,13 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
             AddAuto(header, 1, AdmedikaConstant.DailyMonitoringFormID.DCM003C,
                 string.Join(Environment.NewLine, lines), userID);
+        }
+
+        private static bool IsInpatient(Registration registration)
+        {
+            return registration != null &&
+                   string.Equals(registration.SRRegistrationType,
+                       AppConstant.RegistrationType.InPatient, StringComparison.OrdinalIgnoreCase);
         }
 
         private static void PullPhysician(AdmedikaDailyMonitoring header, Registration registration, string userID)
@@ -270,7 +324,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var master = new ItemQuery("c");
 
             query.InnerJoin(item).On(query.PrescriptionNo == item.PrescriptionNo);
-            item.InnerJoin(master).On(item.ItemID == master.ItemID);
+            query.InnerJoin(master).On(item.ItemID == master.ItemID);
             query.Select(
                 master.ItemName,
                 item.ItemQtyInString,
@@ -319,7 +373,14 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             if (!string.IsNullOrWhiteSpace(claim.RegistrationNo))
                 registration.LoadByPrimaryKey(claim.RegistrationNo);
 
-            var pending = items
+            var itemQuery = new AdmedikaDailyMonitoringItemQuery("a");
+            itemQuery.Where(itemQuery.AdmedikaDailyMonitoringID == (header.AdmedikaDailyMonitoringID ?? 0));
+            itemQuery.OrderBy(itemQuery.SeqNo.Ascending, itemQuery.AdmedikaDailyMonitoringItemID.Ascending);
+
+            var itemCollection = new AdmedikaDailyMonitoringItemCollection();
+            itemCollection.Load(itemQuery);
+
+            var pending = itemCollection
                 .Where(x => x.IsSent != true && !string.IsNullOrWhiteSpace(x.Remarks))
                 .ToList();
 
@@ -368,8 +429,9 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                               status.StartsWith("Success", StringComparison.OrdinalIgnoreCase);
                 item.LastUpdateDateTime = DateTime.Now;
                 item.LastUpdateByUserID = AppSession.UserLogin.UserID;
-                item.Save();
             }
+
+            itemCollection.Save();
 
             header.IsSent = true;
             header.SentDateTime = DateTime.Now;

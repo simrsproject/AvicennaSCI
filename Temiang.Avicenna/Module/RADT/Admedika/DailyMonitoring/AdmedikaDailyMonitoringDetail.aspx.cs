@@ -76,24 +76,104 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
             if (!IsPostBack)
             {
-                cboCategory.Items.Clear();
-                foreach (var category in AdmedikaDailyMonitoringCategory.All)
+                BindFormList();
+            }
+        }
+
+        private void BindFormList()
+        {
+            cboCategory.Items.Clear();
+
+            foreach (var group in AdmedikaDailyMonitoringForm.Groups)
+            {
+                cboCategory.Items.Add(new RadComboBoxItem("- " + group + " -", string.Empty)
+                {
+                    Enabled = false
+                });
+
+                foreach (var form in AdmedikaDailyMonitoringForm.All.Where(x => x.Group == group))
                 {
                     cboCategory.Items.Add(new RadComboBoxItem(
-                        "[" + category.Code + "] " + category.Name,
-                        category.Code.ToString(CultureInfo.InvariantCulture)));
+                        form.Code + " - " + form.Description, form.Code));
                 }
             }
         }
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            ApplyMonitoringDateRange();
+
             if (IsPostBack) return;
 
-            txtMonitoringDate.SelectedDate = DateTime.Today;
             LoadDetail();
+            txtMonitoringDate.SelectedDate = ClampMonitoringDate(DateTime.Today);
             BindEntries();
             BindHistory();
+        }
+
+        private void ApplyMonitoringDateRange()
+        {
+            var min = GetMonitoringMinDate();
+            var max = GetMonitoringMaxDate();
+
+            txtMonitoringDate.MinDate = min;
+            txtMonitoringDate.MaxDate = max;
+        }
+
+        private DateTime GetMonitoringMinDate()
+        {
+            var registration = CurrentRegistration;
+            return registration != null && registration.RegistrationDate.HasValue
+                ? registration.RegistrationDate.Value.Date
+                : DateTime.Today;
+        }
+
+        private DateTime GetMonitoringMaxDate()
+        {
+            var min = GetMonitoringMinDate();
+            var registration = CurrentRegistration;
+
+            if (registration != null && !IsInpatient(registration))
+                return DateTime.Today < min ? min : DateTime.Today;
+
+            var max = registration != null && registration.DischargeDate.HasValue
+                ? registration.DischargeDate.Value.Date
+                : DateTime.Today;
+
+            return max < min ? min : max;
+        }
+
+        private static bool IsInpatient(Registration registration)
+        {
+            return registration != null &&
+                   string.Equals(registration.SRRegistrationType,
+                       AppConstant.RegistrationType.InPatient, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private DateTime ClampMonitoringDate(DateTime value)
+        {
+            var min = GetMonitoringMinDate();
+            var max = GetMonitoringMaxDate();
+
+            if (value < min) return min;
+            if (value > max) return max;
+
+            return value;
+        }
+
+        private bool EnsureValidMonitoringDate()
+        {
+            var min = GetMonitoringMinDate();
+            var max = GetMonitoringMaxDate();
+            var selected = SelectedDate;
+
+            if (selected >= min && selected <= max) return true;
+
+            txtMonitoringDate.SelectedDate = selected < min ? min : max;
+            ShowInformationHeader(string.Format(
+                "Tanggal monitoring harus antara {0:dd/MM/yyyy} dan {1:dd/MM/yyyy}.", min, max));
+
+            return false;
         }
 
         protected override void OnLoadComplete(EventArgs e)
@@ -111,6 +191,11 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             ToolBarMenuUnApproval.Visible = false;
             ToolBarMenuVoid.Visible = false;
             ToolBarMenuUnVoid.Visible = false;
+
+            // Halaman ini selalu dalam mode entri. BasePageDetail menonaktifkan
+            // RadComboBox/RadDatePicker ketika DataMode masih Read.
+            cboCategory.Enabled = true;
+            txtMonitoringDate.Enabled = true;
         }
 
         private void LoadDetail()
@@ -137,26 +222,47 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 lblRegistrationNo.Text = Value(registration.RegistrationNo);
                 lblRegistrationDate.Text = FormatDate(registration.RegistrationDate);
 
-                var roomName = string.Empty;
-                if (!string.IsNullOrWhiteSpace(registration.RoomID))
+                if (IsInpatient(registration))
                 {
-                    var room = new ServiceRoom();
-                    if (room.LoadByPrimaryKey(registration.RoomID))
-                        roomName = room.RoomName;
+                    lblRoomCaption.Text = "Ruang / Kelas / Bed";
+
+                    var roomName = string.Empty;
+                    if (!string.IsNullOrWhiteSpace(registration.RoomID))
+                    {
+                        var room = new ServiceRoom();
+                        if (room.LoadByPrimaryKey(registration.RoomID))
+                            roomName = room.RoomName;
+                    }
+
+                    lblRoom.Text = string.Join(" / ", new[]
+                    {
+                        roomName,
+                        registration.ClassID,
+                        registration.BedID
+                    }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+                    lblDischargeDate.Text = registration.DischargeDate.HasValue
+                        ? FormatDate(registration.DischargeDate)
+                        : "-";
+
+                    lblPatientStatus.Text = registration.DischargeDate.HasValue ? "Pulang" : "Proses Rawat";
                 }
-
-                lblRoom.Text = string.Join(" / ", new[]
+                else
                 {
-                    roomName,
-                    registration.ClassID,
-                    registration.BedID
-                }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                    lblRoomCaption.Text = "Service Unit / Poliklinik";
 
-                lblDischargeDate.Text = registration.DischargeDate.HasValue
-                    ? FormatDate(registration.DischargeDate)
-                    : "-";
+                    var unitName = string.Empty;
+                    if (!string.IsNullOrWhiteSpace(registration.ServiceUnitID))
+                    {
+                        var unit = new ServiceUnit();
+                        if (unit.LoadByPrimaryKey(registration.ServiceUnitID))
+                            unitName = unit.ServiceUnitName;
+                    }
 
-                lblPatientStatus.Text = registration.DischargeDate.HasValue ? "Pulang" : "Proses Rawat";
+                    lblRoom.Text = string.IsNullOrWhiteSpace(unitName) ? "-" : unitName;
+                    lblDischargeDate.Text = "-";
+                    lblPatientStatus.Text = "Rawat Jalan";
+                }
             }
             else
             {
@@ -213,6 +319,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             var table = new DataTable();
             table.Columns.Add("AdmedikaDailyMonitoringItemID", typeof(long));
             table.Columns.Add("CategoryName", typeof(string));
+            table.Columns.Add("FormCode", typeof(string));
             table.Columns.Add("Remarks", typeof(string));
             table.Columns.Add("EntryTime", typeof(string));
             table.Columns.Add("SourceType", typeof(string));
@@ -228,6 +335,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                     row["AdmedikaDailyMonitoringItemID"] = item.AdmedikaDailyMonitoringItemID ?? 0;
                     row["CategoryName"] = "[" + item.CategoryCode + "] " +
                                           AdmedikaDailyMonitoringCategory.NameOf(item.CategoryCode ?? 0);
+                    row["FormCode"] = item.FormCode ?? string.Empty;
                     row["Remarks"] = item.Remarks ?? string.Empty;
                     row["EntryTime"] = item.EntryDateTime.HasValue
                         ? item.EntryDateTime.Value.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)
@@ -270,6 +378,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             table.Columns.Add("AdmedikaDailyMonitoringID", typeof(long));
             table.Columns.Add("MonitoringDate", typeof(DateTime));
             table.Columns.Add("SentDateTime", typeof(DateTime));
+            table.Columns.Add("IsSent", typeof(bool));
+            table.Columns.Add("IsSuccess", typeof(bool));
             table.Columns.Add("OkCount", typeof(string));
             table.Columns.Add("ErCount", typeof(string));
             table.Columns.Add("Message", typeof(string));
@@ -289,6 +399,9 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                 row["MonitoringDate"] = header.MonitoringDate ?? DateTime.Today;
                 if (header.SentDateTime.HasValue)
                     row["SentDateTime"] = header.SentDateTime.Value;
+                row["IsSent"] = header.IsSent == true;
+                if (header.IsSuccess.HasValue)
+                    row["IsSuccess"] = header.IsSuccess.Value;
                 row["OkCount"] = header.OkCount.HasValue ? header.OkCount.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
                 row["ErCount"] = header.ErCount.HasValue ? header.ErCount.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
                 row["Message"] = header.Message ?? string.Empty;
@@ -325,6 +438,13 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnShow_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate())
+            {
+                BindEntries();
+                BindHistory();
+                return;
+            }
+
             SaveEntries();
             BindEntries();
             BindHistory();
@@ -332,6 +452,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnPull_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate()) return;
+
             SaveEntries();
 
             var header = EnsureHeader();
@@ -345,13 +467,19 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnAddEntry_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate()) return;
+
             SaveEntries();
 
-            int categoryCode;
-            if (!int.TryParse(cboCategory.SelectedValue, out categoryCode)) return;
+            var form = AdmedikaDailyMonitoringForm.Get(cboCategory.SelectedValue);
+            if (form == null)
+            {
+                ShowInformationHeader("Pilih form DCM terlebih dahulu.");
+                return;
+            }
 
             var header = EnsureHeader();
-            AdmedikaDailyMonitoringHelper.AddItem(header, categoryCode, null, string.Empty,
+            AdmedikaDailyMonitoringHelper.AddItem(header, form.CategoryCode, form.Code, string.Empty,
                 AdmedikaDailyMonitoringHelper.SourceManual);
 
             BindEntries();
@@ -359,6 +487,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnSave_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate()) return;
+
             SaveEntries();
             BindEntries();
             BindHistory();
@@ -367,6 +497,8 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
 
         protected void btnSend_Click(object sender, EventArgs e)
         {
+            if (!EnsureValidMonitoringDate()) return;
+
             SaveEntries();
 
             var header = AdmedikaDailyMonitoringHelper.GetHeader(ClaimTransactionID, SelectedDate);
@@ -415,6 +547,30 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
             }
         }
 
+        protected string BuildSentDateHtml(object dataItem)
+        {
+            var row = dataItem as DataRowView;
+            if (row == null) return string.Empty;
+
+            var value = row["SentDateTime"];
+            if (value == DBNull.Value) return "-";
+
+            return Convert.ToDateTime(value)
+                .ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        protected string BuildHistoryStatusHtml(object dataItem)
+        {
+            var row = dataItem as DataRowView;
+            if (row == null) return string.Empty;
+
+            var isSent = row["IsSent"] != DBNull.Value && Convert.ToBoolean(row["IsSent"]);
+            if (!isSent) return "Belum dikirim";
+
+            var isSuccess = row["IsSuccess"] != DBNull.Value && Convert.ToBoolean(row["IsSuccess"]);
+            return isSuccess ? "Terkirim" : "Gagal";
+        }
+
         protected void grdHistory_ItemCommand(object source, GridCommandEventArgs e)
         {
             if (e.CommandName != "SelectDate") return;
@@ -424,7 +580,7 @@ namespace Temiang.Avicenna.Module.RADT.Admedika
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
                 return;
 
-            txtMonitoringDate.SelectedDate = date;
+            txtMonitoringDate.SelectedDate = ClampMonitoringDate(date);
             BindEntries();
         }
 

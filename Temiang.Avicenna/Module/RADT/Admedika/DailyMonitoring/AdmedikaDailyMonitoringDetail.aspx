@@ -4,6 +4,19 @@
 
 <%@ Register Assembly="Telerik.Web.UI" Namespace="Telerik.Web.UI" TagPrefix="telerik" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
+    <script type="text/javascript">
+        function showDmLoading() {
+            var el = document.getElementById('dmLoading');
+            if (el) el.style.display = 'flex';
+        }
+    </script>
+    <div id="dmLoading" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(255, 255, 255, .65); z-index: 9999; align-items: center; justify-content: center;">
+        <div style="background: #fff; padding: 16px 24px; border: 1px solid #ccc;
+            border-radius: 8px; font-weight: bold;">
+            Memproses...
+        </div>
+    </div>
     <div style="padding: 20px;">
         <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
@@ -36,7 +49,7 @@
                                 <td class="entry"><asp:Label ID="lblRegistrationDate" runat="server" /></td>
                             </tr>
                             <tr>
-                                <td class="label">Ruang / Kelas / Bed</td>
+                                <td class="label"><asp:Label ID="lblRoomCaption" runat="server" Text="Ruang / Kelas / Bed" /></td>
                                 <td class="entry"><asp:Label ID="lblRoom" runat="server" /></td>
                             </tr>
                             <tr>
@@ -96,22 +109,36 @@
         <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
                 <td class="label">Tanggal Monitoring</td>
-                <td class="entry">
+                <td class="entry" colspan="2">
                     <telerik:RadDatePicker ID="txtMonitoringDate" runat="server" Width="120px" />
-                    <asp:Button ID="btnShow" runat="server" Text="Tampilkan" OnClick="btnShow_Click" />
-                </td>
-                <td style="text-align: right; white-space: nowrap;">
-                    <asp:Button ID="btnPull" runat="server" Text="Tarik Data" OnClick="btnPull_Click" />
+                    <asp:Button ID="btnShow" runat="server" Text="Tampilkan" OnClick="btnShow_Click"
+                        OnClientClick="showDmLoading();" />
                     &nbsp;
-                    <telerik:RadComboBox ID="cboCategory" runat="server" Width="180px" />
-                    <asp:Button ID="btnAddEntry" runat="server" Text="Tambah Entri" OnClick="btnAddEntry_Click" />
+                    <asp:Button ID="btnPull" runat="server" Text="Tarik Data" OnClick="btnPull_Click"
+                        OnClientClick="showDmLoading();" />
                     &nbsp;
-                    <asp:Button ID="btnSave" runat="server" Text="Simpan" OnClick="btnSave_Click" />
-                    &nbsp;
-                    <asp:Button ID="btnSend" runat="server" Text="Kirim Monitoring" OnClick="btnSend_Click" />
+                    <asp:Button ID="btnSend" runat="server" Text="Kirim Monitoring" OnClick="btnSend_Click"
+                        OnClientClick="showDmLoading();" />
                 </td>
             </tr>
         </table>
+
+        <asp:Panel ID="pnlManualEntry" runat="server" GroupingText="Entri Manual" Width="100%">
+            <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                    <td class="label">Form</td>
+                    <td class="entry">
+                        <telerik:RadComboBox ID="cboCategory" runat="server" Width="300px"
+                            Filter="Contains" MarkFirstMatch="True" AllowCustomText="False" />
+                        <asp:Button ID="btnAddEntry" runat="server" Text="Tambah Entri" OnClick="btnAddEntry_Click"
+                            OnClientClick="showDmLoading();" />
+                        &nbsp;
+                        <asp:Button ID="btnSave" runat="server" Text="Simpan" OnClick="btnSave_Click"
+                            OnClientClick="showDmLoading();" />
+                    </td>
+                </tr>
+            </table>
+        </asp:Panel>
 
         <br />
         <asp:Repeater ID="rptEntries" runat="server" OnItemCommand="rptEntries_ItemCommand"
@@ -120,6 +147,7 @@
                 <table width="100%" cellpadding="4" cellspacing="0" border="1" style="border-collapse: collapse;">
                     <tr style="background-color: #f2f2f2; font-weight: bold;">
                         <td style="width: 180px;">Kategori</td>
+                        <td style="width: 80px;">Form Code</td>
                         <td>Keterangan</td>
                         <td style="width: 130px;">Jam</td>
                         <td style="width: 90px;">Sumber</td>
@@ -130,6 +158,7 @@
             <ItemTemplate>
                     <tr>
                         <td><%# Eval("CategoryName") %></td>
+                        <td><%# Eval("FormCode") %></td>
                         <td>
                             <asp:HiddenField ID="hdnItemID" runat="server" Value='<%# Eval("AdmedikaDailyMonitoringItemID") %>' />
                             <asp:TextBox ID="txtRemarks" runat="server" TextMode="MultiLine" Width="100%"
@@ -153,17 +182,26 @@
         </asp:Repeater>
 
         <br />
-        <div style="font-weight: bold; font-size: 13px;">Riwayat Pengiriman</div>
+        <div style="font-weight: bold; font-size: 13px;">Riwayat Monitoring Harian</div>
         <telerik:RadGrid ID="grdHistory" runat="server" OnItemCommand="grdHistory_ItemCommand"
             AutoGenerateColumns="false" ShowGroupPanel="false" GridLines="None">
             <MasterTableView DataKeyNames="AdmedikaDailyMonitoringID">
                 <Columns>
-                    <telerik:GridDateTimeColumn DataField="MonitoringDate" HeaderText="Tanggal"
+                    <telerik:GridDateTimeColumn DataField="MonitoringDate" HeaderText="Tanggal Monitoring"
                         UniqueName="MonitoringDate" DataType="System.DateTime"
-                        DataFormatString="{0:dd/MM/yyyy}" HeaderStyle-Width="100px" />
-                    <telerik:GridDateTimeColumn DataField="SentDateTime" HeaderText="Dikirim"
-                        UniqueName="SentDateTime" DataType="System.DateTime"
-                        DataFormatString="{0:dd/MM/yyyy HH:mm}" HeaderStyle-Width="130px" />
+                        DataFormatString="{0:dd/MM/yyyy}" HeaderStyle-Width="120px" />
+                    <telerik:GridTemplateColumn DataField="SentDateTime" HeaderText="Tanggal Pengiriman"
+                        UniqueName="SentDateTime" SortExpression="SentDateTime" HeaderStyle-Width="140px">
+                        <ItemTemplate>
+                            <%# BuildSentDateHtml(Container.DataItem) %>
+                        </ItemTemplate>
+                    </telerik:GridTemplateColumn>
+                    <telerik:GridTemplateColumn DataField="IsSent" HeaderText="Status"
+                        UniqueName="Status" HeaderStyle-Width="110px">
+                        <ItemTemplate>
+                            <%# BuildHistoryStatusHtml(Container.DataItem) %>
+                        </ItemTemplate>
+                    </telerik:GridTemplateColumn>
                     <telerik:GridBoundColumn DataField="OkCount" HeaderText="Ok"
                         UniqueName="OkCount" HeaderStyle-Width="60px" />
                     <telerik:GridBoundColumn DataField="ErCount" HeaderText="Er"

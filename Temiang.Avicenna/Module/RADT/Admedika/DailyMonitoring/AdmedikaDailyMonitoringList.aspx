@@ -32,6 +32,11 @@
                     <telerik:AjaxUpdatedControl ControlID="grdList" LoadingPanelID="fw_ajxLoadingPanel" />
                 </UpdatedControls>
             </telerik:AjaxSetting>
+            <telerik:AjaxSetting AjaxControlID="btnFilterType">
+                <UpdatedControls>
+                    <telerik:AjaxUpdatedControl ControlID="grdList" LoadingPanelID="fw_ajxLoadingPanel" />
+                </UpdatedControls>
+            </telerik:AjaxSetting>
             <telerik:AjaxSetting AjaxControlID="btnFilterFlag">
                 <UpdatedControls>
                     <telerik:AjaxUpdatedControl ControlID="grdList" LoadingPanelID="fw_ajxLoadingPanel" />
@@ -94,6 +99,18 @@
                             </td>
                             <td style="text-align: left">
                                 <asp:ImageButton ID="btnFilterPatient" runat="server" ImageUrl="~/Images/Toolbar/search16.png"
+                                    OnClick="btnFilter_Click" ToolTip="Search" />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="label">
+                                Jenis Rawat
+                            </td>
+                            <td class="entry">
+                                <telerik:RadComboBox ID="cboRegistrationType" runat="server" Width="200px" />
+                            </td>
+                            <td style="text-align: left">
+                                <asp:ImageButton ID="btnFilterType" runat="server" ImageUrl="~/Images/Toolbar/search16.png"
                                     OnClick="btnFilter_Click" ToolTip="Search" />
                             </td>
                         </tr>
@@ -167,8 +184,12 @@
                         ItemStyle-Font-Bold="true" />
                     <telerik:GridBoundColumn DataField="PatientName" HeaderText="Patient Name"
                         UniqueName="PatientName" SortExpression="PatientName" />
-                    <telerik:GridBoundColumn DataField="RoomName" HeaderText="Room"
-                        UniqueName="RoomName" SortExpression="RoomName" HeaderStyle-Width="150px" />
+                    <telerik:GridTemplateColumn DataField="RoomName" HeaderText="Room / Unit"
+                        UniqueName="RoomName" SortExpression="RoomName" HeaderStyle-Width="150px">
+                        <ItemTemplate>
+                            <%# BuildRoomHtml(Container.DataItem) %>
+                        </ItemTemplate>
+                    </telerik:GridTemplateColumn>
                     <telerik:GridTemplateColumn HeaderText="LOS" UniqueName="LOS"
                         HeaderStyle-Width="70px" ItemStyle-HorizontalAlign="Center">
                         <ItemTemplate>
