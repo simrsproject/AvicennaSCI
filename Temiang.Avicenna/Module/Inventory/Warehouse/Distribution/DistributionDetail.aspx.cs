@@ -698,6 +698,26 @@ namespace Temiang.Avicenna.Module.Inventory.Warehouse
         {
             using (var trans = new esTransactionScope())
             {
+                // Re-read the header under lock so two requests cannot approve the same DIS.
+                if (!it.LockDistributionReference(it.TransactionNo))
+                {
+                    args.MessageText = AppConstant.Message.RecordNotExist;
+                    args.IsCancel = true;
+                    return false;
+                }
+                if (it.IsApproved ?? false)
+                {
+                    args.MessageText = AppConstant.Message.RecordHasApproved;
+                    args.IsCancel = true;
+                    return false;
+                }
+                if (it.IsVoid ?? false)
+                {
+                    args.MessageText = AppConstant.Message.RecordHasVoided;
+                    args.IsCancel = true;
+                    return false;
+                }
+
                 var loc = new Location();
                 if (loc.LoadByPrimaryKey(it.FromLocationID) && loc.IsHoldForTransaction == true)
                 {
@@ -714,6 +734,21 @@ namespace Temiang.Avicenna.Module.Inventory.Warehouse
                 var detailItems = new ItemTransactionItemCollection();
                 detailItems.Query.Where(detailItems.Query.TransactionNo == it.TransactionNo);
                 detailItems.LoadAll();
+
+                // Both balances are changed by distribution (outgoing stock and incoming booking).
+                // Use the same location/item order for all DIS, including opposite transfers.
+                var locations = new[] { it.FromLocationID, it.ToLocationID }
+                    .Distinct().OrderBy(l => l, StringComparer.Ordinal);
+                var items = detailItems.Select(d => d.ItemID)
+                    .Distinct().OrderBy(i => i, StringComparer.Ordinal).ToArray();
+                foreach (var locationID in locations)
+                {
+                    foreach (var itemID in items)
+                    {
+                        var balance = new ItemBalance();
+                        balance.LockForDistribution(locationID, itemID);
+                    }
+                }
 
                 foreach (var dt in detailItems)
                 {
