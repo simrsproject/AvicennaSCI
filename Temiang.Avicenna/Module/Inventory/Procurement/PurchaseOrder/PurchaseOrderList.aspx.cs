@@ -324,6 +324,8 @@ namespace Temiang.Avicenna.Module.Inventory.Procurement
                 }
                 if (Request.QueryString["cons"] == "1")
                     query.Where(query.IsConsignment == true);
+                else
+                    query.Where(query.Or(query.IsConsignment.IsNull(), query.IsConsignment == false));
 
                 if (!string.IsNullOrEmpty(cboItemGroup.SelectedValue))
                 {
