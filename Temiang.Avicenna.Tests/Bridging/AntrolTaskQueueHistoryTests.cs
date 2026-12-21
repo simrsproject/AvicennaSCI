@@ -8,6 +8,23 @@ namespace Temiang.Avicenna.Tests.Bridging
     public class AntrolTaskQueueHistoryTests
     {
         [DataTestMethod]
+        [DataRow(600, 0, 120)]
+        [DataRow(60, 0, 59)]
+        [DataRow(1, -1, 0)]
+        [DataRow(0, -2, -1)]
+        [DataRow(-30, -32, -31)]
+        public void EstimatedAdmissionTimesAreDistinctAndBoundedByCompletion(int duration, int firstOffset, int secondOffset)
+        {
+            var start = new System.DateTimeOffset(2026, 12, 7, 10, 0, 0, System.TimeSpan.FromHours(7));
+            var finish = start.AddSeconds(duration);
+            var times = AntrolTaskQueueService.EstimateAdmissionTimes(start, finish);
+            Assert.AreEqual(start.AddSeconds(firstOffset).ToUnixTimeMilliseconds(), times[0]);
+            Assert.AreEqual(start.AddSeconds(secondOffset).ToUnixTimeMilliseconds(), times[1]);
+            Assert.AreEqual(finish.ToUnixTimeMilliseconds(), times[2]);
+            Assert.IsTrue(times[0] < times[1] && times[1] < times[2]);
+        }
+
+        [DataTestMethod]
         [DataRow(1, new int[] { 1, 3 }, "Sent")]
         [DataRow(1, new int[] { 2 }, "Skipped")]
         [DataRow(1, new int[] { 3 }, "Skipped")]

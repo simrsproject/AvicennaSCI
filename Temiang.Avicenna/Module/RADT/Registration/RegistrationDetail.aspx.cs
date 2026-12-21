@@ -4388,6 +4388,12 @@ namespace Temiang.Avicenna.Module.RADT
                                 var svc = new Common.BPJS.Antrian.Service();
 
                                 var time = Convert.ToDateTime(ViewState["task2_registration"]);
+                                var admissionQueued = Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled;
+                                var admissionFinished = DateTimeOffset.Now;
+                                var estimatedTimes = admissionQueued
+                                    ? Common.BPJS.Antrian.AntrolTaskQueueService.EstimateAdmissionTimes(new DateTimeOffset(time), admissionFinished)
+                                    : null;
+
 
                                 if (reg.IsNewPatient ?? false)
                                 {
@@ -4399,7 +4405,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     {
                                         Kodebooking = apptNo,
                                         Taskid = 1,
-                                        Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                        Waktu = admissionQueued ? estimatedTimes[0] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                     });
 
                                     svc = new Common.BPJS.Antrian.Service();
@@ -4407,7 +4413,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     {
                                         Kodebooking = apptNo,
                                         Taskid = 1,
-                                        Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                        Waktu = admissionQueued ? estimatedTimes[0] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                     });
 
                                     log.Response = JsonConvert.SerializeObject(response);
@@ -4423,7 +4429,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     {
                                         Kodebooking = apptNo,
                                         Taskid = 2,
-                                        Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                        Waktu = admissionQueued ? estimatedTimes[1] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                     });
 
                                     svc = new Common.BPJS.Antrian.Service();
@@ -4431,7 +4437,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     {
                                         Kodebooking = apptNo,
                                         Taskid = 2,
-                                        Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                        Waktu = admissionQueued ? estimatedTimes[1] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                     });
 
                                     log.Response = JsonConvert.SerializeObject(response);
@@ -4462,8 +4468,8 @@ namespace Temiang.Avicenna.Module.RADT
                                 //log.Response = JsonConvert.SerializeObject(response);
                                 //log.Save();
 
-                                if (Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled)
-                                    time = DateTime.Now;
+                                if (admissionQueued)
+                                    time = admissionFinished.LocalDateTime;
 
                                 log = new WebServiceAPILog();
                                 log.DateRequest = DateTime.Now;
@@ -4473,7 +4479,7 @@ namespace Temiang.Avicenna.Module.RADT
                                 {
                                     Kodebooking = apptNo,
                                     Taskid = 3,
-                                    Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                    Waktu = admissionQueued ? estimatedTimes[2] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                 });
 
                                 svc = new Common.BPJS.Antrian.Service();
@@ -4481,7 +4487,7 @@ namespace Temiang.Avicenna.Module.RADT
                                 {
                                     Kodebooking = apptNo,
                                     Taskid = 3,
-                                    Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                    Waktu = admissionQueued ? estimatedTimes[2] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                 });
 
                                 log.Response = JsonConvert.SerializeObject(response3);
