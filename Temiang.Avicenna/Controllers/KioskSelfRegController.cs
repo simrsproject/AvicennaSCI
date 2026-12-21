@@ -49,6 +49,23 @@ namespace Temiang.Avicenna.Controllers
         {
             InitConstanta();
             InitLocalPage();
+
+            var healthCareId = AppSession.Parameter.HealthcareID;
+
+            bool isRsi = string.Equals(
+                healthCareId,
+                "RSI",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+            bool isValidasiCheckin = string.Equals(
+                ConfigurationManager.AppSettings["ValidasiCheckin"],
+                "true",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+            ViewBag.IsScanQRCodeEnabled = isRsi && isValidasiCheckin;
+
             return View();
         }
 
@@ -1485,6 +1502,22 @@ namespace Temiang.Avicenna.Controllers
 
         public ActionResult ScanQRCodeIndex()
         {
+            var healthCareId = AppSession.Parameter.HealthcareID;
+
+            bool isRsi = string.Equals(
+                healthCareId,
+                "RSI",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+            bool isValidasiCheckin = string.Equals(
+                ConfigurationManager.AppSettings["ValidasiCheckin"],
+                "true",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+            ViewBag.IsScanQRCodeEnabled = isRsi && isValidasiCheckin;
+
             return PartialView("ScanQRCodeIndex");
         }
 

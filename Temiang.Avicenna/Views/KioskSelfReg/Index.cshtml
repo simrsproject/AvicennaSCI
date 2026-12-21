@@ -356,6 +356,7 @@
         var EnableBPJS = @(((bool)ViewBag.enableBPJS).ToString().ToLower());
         var IsBpjsAntrolIntegration = @(((bool)ViewBag.isBpjsAntrolIntegration).ToString().ToLower());
         var EnableQRCode = @(((bool)ViewBag.enableQRCode).ToString().ToLower());
+        var EnableScanQRCode = @(((bool)ViewBag.IsScanQRCodeEnabled).ToString().ToLower());
 
 
         $(document).ready(function () {
@@ -410,7 +411,11 @@
             NavLeftAddItem("<span lang='id'>Pendaftaran Mandiri</span><span lang='en'>Self Registration</span>", "fas fa-chalkboard-teacher text-primary", "SetPage(0)");
             if (IsBpjsAntrolIntegration) {
                 NavLeftAddItem("<span lang='id'>Rencana Kunjungan<br />(Antrean Online)</span><span lang='en'>Appointment</span>", "fas fa-hospital-user text-primary", "SetPage(2)");
+
                 NavLeftAddItem("<span lang='id'>Check In<br />(Antrean Online)</span><span lang='en'>Check In</span>", "fas fa-hospital-user text-primary", "SetPage(3)");
+            }
+
+            if (EnableScanQRCode) {
                 NavLeftAddItem("<span lang='id'>Scan QR Code<br />(Website Immanuel)</span><span lang='en'>Scan QR Code</span>", "fas fa-qrcode text-primary", "SetPage(4)");
             }
 
