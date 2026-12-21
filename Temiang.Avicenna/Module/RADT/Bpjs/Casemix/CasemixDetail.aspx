@@ -186,6 +186,76 @@
             }
         </script>
 
+        <style>
+        .mds-dpjp-notification {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            width: calc(100% - 20px);
+            box-sizing: border-box;
+            margin: 12px 10px;
+            padding: 14px 18px;
+            border-radius: 8px;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.5;
+            border: 1px solid transparent;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+        }
+
+        .mds-dpjp-notification::before {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .mds-dpjp-notification.approved {
+            color: #166534;
+            background: #f0fdf4;
+            border-color: #bbf7d0;
+            border-left: 5px solid #16a34a;
+        }
+
+        .mds-dpjp-notification.approved::before {
+            content: "✓";
+            color: #ffffff;
+            background: #16a34a;
+        }
+
+        .mds-dpjp-notification.rejected {
+            color: #991b1b;
+            background: #fef2f2;
+            border-color: #fecaca;
+            border-left: 5px solid #dc2626;
+        }
+
+        .mds-dpjp-notification.rejected::before {
+            content: "×";
+            color: #ffffff;
+            background: #dc2626;
+        }
+
+        .mds-dpjp-notification.pending {
+            color: #92400e;
+            background: #fffbeb;
+            border-color: #fde68a;
+            border-left: 5px solid #f59e0b;
+        }
+
+        .mds-dpjp-notification.pending::before {
+            content: "!";
+            color: #ffffff;
+            background: #f59e0b;
+        }
+    </style>
+
     </telerik:RadCodeBlock>
     <telerik:RadAjaxManagerProxy ID="RadAjaxManagerProxy1" runat="server">
         <AjaxSettings>
@@ -326,6 +396,18 @@
     <telerik:RadWindow ID="winRegInfo" Animation="None" Width="900px" Height="500px" OnClientClose="onClientClose"
         runat="server" ShowContentDuringLoad="false" Behavior="Close" VisibleStatusbar="false"
         Modal="true" />
+    <asp:Panel
+        ID="pnlMdsDpjpNotification"
+        runat="server"
+        Visible="false"
+        CssClass="mds-dpjp-notification"
+        role="status">
+
+        <asp:Label
+            ID="lblMdsDpjpNotification"
+            runat="server" />
+
+    </asp:Panel>
     <asp:Button ID="btnCopyToMds" runat="server" OnClick="btnCopyToMds_Click" Style="display:none;" />
     <telerik:RadToolBar ID="RadToolBar2" runat="server" Width="100%" OnClientButtonClicking="OnClientButtonClicking">
         <Items>

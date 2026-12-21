@@ -19,41 +19,66 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
         protected void Page_Init(object sender, EventArgs e)
         {
             _isHideEmptySearchMessage = false;
+
             if (Page.IsPostBack)
             {
-                if (Request["__EVENTTARGET"].Contains("grd") &&
+                if (Request["__EVENTTARGET"] != null &&
+                    Request["__EVENTARGUMENT"] != null &&
+                    Request["__EVENTTARGET"].Contains("grd") &&
                     Request["__EVENTARGUMENT"].Contains("rebind"))
                 {
                     _isHideEmptySearchMessage = true;
                 }
             }
+
             ProgramID = AppConstant.Program.CasemixDPJPValidation;
 
             if (!IsPostBack)
             {
-                txtOrderDate1.SelectedDate = DateTime.Now.Date;
-                txtOrderDate2.SelectedDate = DateTime.Now.Date;
+                bool clearRegistrationDate =
+                    Request.QueryString["clearRegistrationDate"] == "1";
+
+                if (clearRegistrationDate)
+                {
+                    txtOrderDate1.SelectedDate = null;
+                    txtOrderDate2.SelectedDate = null;
+                }
+                else
+                {
+                    txtOrderDate1.SelectedDate = DateTime.Now.Date;
+                    txtOrderDate2.SelectedDate = DateTime.Now.Date;
+                }
+
                 var coll = new ServiceUnitCollection();
                 coll.Query.Where(
                     coll.Query.SRRegistrationType.In(
-                            AppConstant.RegistrationType.EmergencyPatient,
-                            AppConstant.RegistrationType.InPatient,
-                            AppConstant.RegistrationType.OutPatient,
-                            AppConstant.RegistrationType.MedicalCheckUp
-                        ),
+                        AppConstant.RegistrationType.EmergencyPatient,
+                        AppConstant.RegistrationType.InPatient,
+                        AppConstant.RegistrationType.OutPatient,
+                        AppConstant.RegistrationType.MedicalCheckUp
+                    ),
                     coll.Query.IsActive == true
                 );
+
                 coll.Query.OrderBy(coll.Query.DepartmentID.Ascending);
                 coll.LoadAll();
 
-                cboServiceUnitID.Items.Add(new RadComboBoxItem(string.Empty, string.Empty));
+                cboServiceUnitID.Items.Add(
+                    new RadComboBoxItem(string.Empty, string.Empty)
+                );
+
                 foreach (ServiceUnit entity in coll)
                 {
-                    cboServiceUnitID.Items.Add(new RadComboBoxItem(entity.ServiceUnitName, entity.ServiceUnitID));
+                    cboServiceUnitID.Items.Add(
+                        new RadComboBoxItem(
+                            entity.ServiceUnitName,
+                            entity.ServiceUnitID
+                        )
+                    );
                 }
             }
+
             ComboBox.PopulateWithGuarantor(cboGuarantorID);
-            
         }
 
         protected override void OnLoad(EventArgs e)

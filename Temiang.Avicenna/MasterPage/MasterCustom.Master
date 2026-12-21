@@ -163,6 +163,113 @@
         .blenk {
             opacity: 0.4;
         }
+
+        /* =========================================
+           MDS VALIDATION POPUP
+        ========================================= */
+        .mds-notification-overlay {
+            position: fixed;
+            z-index: 999999;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.60);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mds-notification-modal {
+            width: 430px;
+            max-width: calc(100% - 30px);
+            background: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.30);
+            font-family: Arial, sans-serif;
+            animation: mdsPopupAnimation 0.25s ease-out;
+        }
+
+        .mds-notification-header {
+            background: #174a82;
+            color: #ffffff;
+            padding: 18px 22px;
+            font-size: 17px;
+            font-weight: bold;
+        }
+
+        .mds-notification-body {
+            padding: 25px 22px;
+            text-align: center;
+        }
+
+        .mds-notification-icon {
+            font-size: 45px;
+            color: #e0a800;
+            margin-bottom: 12px;
+        }
+
+        .mds-notification-count {
+            font-size: 45px;
+            font-weight: bold;
+            color: #dc3545;
+            margin: 10px 0;
+        }
+
+        .mds-notification-message {
+            color: #555555;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .mds-notification-footer {
+            padding: 15px 22px 20px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .mds-notification-button {
+            display: inline-block;
+            padding: 11px 18px;
+            border-radius: 5px;
+            text-decoration: none !important;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+        }
+
+        .mds-notification-button-primary {
+            background: #174a82;
+            color: #ffffff !important;
+        }
+
+        .mds-notification-button-primary:hover {
+            background: #10365f;
+        }
+
+        .mds-notification-button-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .mds-notification-button-secondary:hover {
+            background: #d6d9dc;
+        }
+
+        @keyframes mdsPopupAnimation {
+            from {
+                opacity: 0;
+                transform: translateY(-15px) scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
     </style>
     <link rel="stylesheet" href="../content/toastr.css" />
     <link rel="stylesheet" href="../Bootstrap/plugins/fontawesome-free/css/all.min.css" />
@@ -406,6 +513,87 @@
             <asp:ContentPlaceHolder ID="ContentPlaceHolder1" runat="server">
             </asp:ContentPlaceHolder>
         </div>
+
+        <asp:Panel
+            ID="pnlMdsNotification"
+            runat="server"
+            CssClass="mds-notification-overlay"
+            Style="display: none;">
+
+            <div class="mds-notification-modal">
+
+                <div class="mds-notification-header">
+                    <i class="fas fa-clipboard-check"></i>
+                    &nbsp; MDS Validation Notification
+                </div>
+
+                <div class="mds-notification-body">
+
+                    <div class="mds-notification-icon">
+                        <i class="fas fa-exclamation-circle"></i>
+                    </div>
+
+                    <div style="font-size: 15px; color: #333;">
+                        Halo, Anda memiliki
+                    </div>
+
+                    <div class="mds-notification-count">
+                        <asp:Label
+                            ID="lblMdsNotificationCount"
+                            runat="server"
+                            Text="0" />
+                    </div>
+
+                    <div class="mds-notification-message">
+                        Medical Discharge Summary (MDS) yang masih
+                        membutuhkan validasi DPJP Anda.
+
+                        <br /><br />
+
+                        Silakan lakukan validasi untuk menyelesaikan
+                        proses dokumentasi medis pasien.
+                    </div>
+
+                </div>
+
+                <div class="mds-notification-footer">
+
+                    <asp:HyperLink
+                        ID="lnkMdsNotification"
+                        runat="server"
+                        NavigateUrl="~/Module/RADT/Bpjs/Casemix/CasemixPhysicianInChargeValidation.aspx?clearRegistrationDate=1"
+                        CssClass="mds-notification-button">
+                        <i class="fas fa-external-link-alt"></i>
+                        &nbsp; Lihat MDS Validation
+
+                    </asp:HyperLink>
+
+                    <button
+                        type="button"
+                        class="mds-notification-button mds-notification-button-secondary"
+                        onclick="closeMdsNotification();">
+
+                        Nanti
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </asp:Panel>
+
+        <script type="text/javascript">
+            function closeMdsNotification() {
+                var modal = document.getElementById(
+                    '<%= pnlMdsNotification.ClientID %>'
+                );
+
+                if (modal) {
+                    modal.style.display = 'none';
+                }
+            }
+        </script>
 
         <div class="footer">
             Avicenna © PT. Solusi Cipta Integrasi : mail@sciptaintegrasi.com

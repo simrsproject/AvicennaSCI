@@ -52,12 +52,56 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
             }
         }
 
+        private void LoadMdsDpjpNotification()
+        {
+            pnlMdsDpjpNotification.Visible = false;
+
+            if (string.IsNullOrEmpty(txtRegistrationNo.Text))
+                return;
+
+            var mds = new MedicalDischargeSummaryCmx();
+
+            if (!mds.LoadByPrimaryKey(txtRegistrationNo.Text))
+                return;
+
+            if (mds.IsDPJPApproved == true)
+            {
+                pnlMdsDpjpNotification.CssClass = "mds-dpjp-notification approved";
+                lblMdsDpjpNotification.Text =
+                    "MDS telah DISETUJUI (APPROVED) oleh DPJP.";
+            }
+            else if (mds.IsDPJPApproved == false)
+            {
+                pnlMdsDpjpNotification.CssClass = "mds-dpjp-notification rejected";
+                lblMdsDpjpNotification.Text =
+                    "MDS TIDAK DISETUJUI (NOT APPROVED) oleh DPJP.";
+            }
+            else if (mds.IsNeedDPJPValidation == true)
+            {
+                pnlMdsDpjpNotification.CssClass = "mds-dpjp-notification pending";
+                lblMdsDpjpNotification.Text =
+                    "MDS sedang menunggu validasi DPJP.";
+            }
+            else
+            {
+                return;
+            }
+
+            pnlMdsDpjpNotification.Visible = true;
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
-            if (IsPostBack) return;
-            this.DataBind();
+            if (!IsPostBack)
+            {
+                this.DataBind();
+                txtRegistrationNo.Text = Request.QueryString["regno"];
+            }
 
-            txtRegistrationNo.Text = Request.QueryString["regno"];
+            LoadMdsDpjpNotification();
+
+            if (IsPostBack) return;
+
             cboFilterByApprovalStatus.SelectedIndex = Request.QueryString["appst"] == string.Empty ? 0 : 1;
             cboFilterApprovalBloodRequest.SelectedIndex = Request.QueryString["appst"] == string.Empty ? 0 : 1;
             string tab = Request.QueryString["tab"];
@@ -3105,5 +3149,7 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
 
             //Helper.DownloadFile(Response, exportedDocument);
         }
+
+        
     }
 }

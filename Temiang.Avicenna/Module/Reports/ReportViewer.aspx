@@ -1,8 +1,5 @@
 ﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="ReportViewer.aspx.cs" Inherits="Temiang.Avicenna.Module.Reports.ReportViewer" %>
 
-
-
-
 <%@ Register Assembly="Telerik.ReportViewer.WebForms, Version=17.0.23.118, Culture=neutral, PublicKeyToken=a9d7983dfcc261be" Namespace="Telerik.ReportViewer.WebForms" TagPrefix="telerik" %>
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
@@ -13,6 +10,53 @@
         #cssLiteral {
             height: calc(100vh - 28px);
             width: 100%;
+        }
+        .mds-compare-container {
+            display: flex;
+            width: 100%;
+            height: calc(100vh - 78px);
+            gap: 8px;
+            box-sizing: border-box;
+        }
+
+        .mds-compare-panel {
+            flex: 1;
+            width: 50%;
+            min-width: 0;
+            height: 100%;
+            overflow: hidden;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+        }
+
+        .mds-compare-title {
+            height: 32px;
+            line-height: 32px;
+            text-align: center;
+            font-weight: bold;
+            background: #e9ecef;
+            border-bottom: 1px solid #ccc;
+        }
+
+        .mds-compare-viewer {
+            width: 100%;
+            height: calc(100% - 32px);
+        }
+
+        .btn-mds-approve {
+            background-image: url('<%= ResolveUrl("~/Images/ok16.png") %>');
+            background-repeat: no-repeat;
+            background-position: 6px center;
+            padding: 4px 8px 4px 26px;
+            cursor: pointer;
+        }
+
+        .btn-mds-not-approve {
+            background-image: url('<%= ResolveUrl("~/Images/Toolbar/cancel16.png") %>');
+            background-repeat: no-repeat;
+            background-position: 6px center;
+            padding: 4px 8px 4px 26px;
+            cursor: pointer;
         }
     </style>
     <script type="text/javascript">
@@ -58,13 +102,89 @@
                 }
             }
         }
+
+        function winDialog_OnClientClose(sender, args) {
+
+            // Ambil instance Telerik ReportViewer
+            var viewerAwal = <%= rptViewerMdsAwal.ClientID %>;
+            var viewerCasemix = <%= rptViewerMdsCasemix.ClientID %>;
+
+            // Refresh report MDS Awal
+            if (viewerAwal && typeof viewerAwal.RefreshReport === "function") {
+                viewerAwal.RefreshReport();
+            }
+
+            // Refresh report MDS Casemix
+            if (viewerCasemix && typeof viewerCasemix.RefreshReport === "function") {
+                viewerCasemix.RefreshReport();
+            }
+        }
+
+        function entryResumeMedisNotApprove(regno, fregno, parid, regType, patid) {
+            var url = "";
+
+            if (regType == "IPR") {
+                url = '<%= ResolveUrl("~/Module/RADT/EmrIp/EmrIpCommon/ResumeMedis/ResumeMedisRichTextInPatientEntry.aspx") %>';
+        }
+        else if (regType == "OPR" || regType == "EMR") {
+                    url = '<%= ResolveUrl("~/Module/RADT/EmrIp/EmrIpCommon/ResumeMedis/ResumeMedisRichTextOutPatientEntry.aspx") %>';
+                }
+
+                if (!url) {
+                    alert("Registration Type tidak dikenali: " + regType);
+                    return;
+                }
+
+                url += "?mod=view"
+                    + "&regno=" + encodeURIComponent(regno)
+                    + "&fregno=" + encodeURIComponent(fregno)
+                    + "&patid=" + encodeURIComponent(patid)
+                    + "&parid=" + encodeURIComponent(parid)
+                    + "&csmix=1"
+                    + "&dpjpNotApprove=1";
+
+                function openWindow() {
+                    var oWnd = $find("winDialog");
+
+                    if (oWnd) {
+                        oWnd.setUrl(url);
+                        oWnd.show();
+                        oWnd.maximize();
+                    }
+                    else {
+                        alert("Objek RadWindow masih belum tersedia.");
+                    }
+                }
+
+                if (window.Sys && Sys.Application) {
+                    Sys.Application.add_load(openWindow);
+                }
+                else {
+                    openWindow();
+                }
+        }
+
+        function refreshMdsReportViewer() {
+            var viewerAwal = <%= rptViewerMdsAwal.ClientID %>;
+            var viewerCasemix = <%= rptViewerMdsCasemix.ClientID %>;
+
+            if (viewerAwal && typeof viewerAwal.RefreshReport === "function") {
+                viewerAwal.RefreshReport();
+            }
+
+            if (viewerCasemix && typeof viewerCasemix.RefreshReport === "function") {
+                viewerCasemix.RefreshReport();
+            }
+        }
     </script>
 
     <form id="form1" runat="server" style="width: 100%; height: 100%;">
         <telerik:RadScriptManager ID="fw_RadScriptManager" runat="server">
         </telerik:RadScriptManager>
-        <telerik:RadWindow ID="winDialog" Width="900px" Height="600px" runat="server" VisibleStatusbar="false"
-            ShowContentDuringLoad="false" Behaviors="Maximize, Close,Move" Modal="True" ShowOnTopWhenMaximized="true">
+       <telerik:RadWindow ID="winDialog" Width="900px" Height="600px" runat="server" VisibleStatusbar="false"
+            ShowContentDuringLoad="false" Behaviors="Maximize, Close,Move" Modal="True"
+            ShowOnTopWhenMaximized="true"
+            OnClientClose="winDialog_OnClientClose">
         </telerik:RadWindow>
         <telerik:RadWindow ID="winAction" Animation="None" Width="400px" Height="350px"
             runat="server" Behavior="Close,Move" ShowContentDuringLoad="false" VisibleStatusbar="false" ReloadOnShow="True"
@@ -72,6 +192,27 @@
         </telerik:RadWindow>
         <table width="100%">
             <tr>
+                <td style="width: 1%; white-space: nowrap;">
+                    <asp:Button
+                        ID="btnApprove"
+                        runat="server"
+                        Text="Approve"
+                        Visible="false"
+                        OnClick="btnApprove_Click"
+                        CausesValidation="false"
+                        CssClass="btn-mds-approve" />
+                </td>
+
+                <td style="width: 1%; white-space: nowrap;">
+                    <asp:Button
+                        ID="btnNotApprove"
+                        runat="server"
+                        Text="Not Approve"
+                        Visible="false"
+                        OnClick="btnNotApprove_Click"
+                        CausesValidation="false"
+                        CssClass="btn-mds-not-approve" />
+                </td>
                 <td style="width: 15%">
                     <asp:Button ID="btnDirectPrint" runat="server" Width="100%" Text="Print in Service Unit Printer" OnClick="btnDirectPrint_Click" />
                 </td>
@@ -110,19 +251,90 @@
                 </td>
             </tr>
         </table>
-        <telerik:ReportViewer ID="rptViewer" runat="server" Width="100%" Height="100%" asyncrendering="False"
-            sizetoreportcontent="True">
+       <%-- Viewer khusus MDS --%>
+    <asp:Panel ID="pnlMdsCompare" runat="server" Visible="false">
+
+        <div class="mds-compare-container">
+
+            <%-- MDS Awal DPJP --%>
+            <div class="mds-compare-panel">
+
+                <div class="mds-compare-title">
+                    MDS Awal (DPJP)
+                </div>
+
+                <div class="mds-compare-viewer">
+                    <telerik:ReportViewer
+                        ID="rptViewerMdsAwal"
+                        runat="server"
+                        Width="100%"
+                        Height="100%"
+                        AsyncRendering="False"
+                        SizeToReportContent="True">
+                    </telerik:ReportViewer>
+                </div>
+
+            </div>
+
+            <%-- MDS Revisi Casemix --%>
+            <div class="mds-compare-panel">
+
+                <div class="mds-compare-title">
+                    MDS Revisi Casemix
+                </div>
+
+                <div class="mds-compare-viewer">
+                    <telerik:ReportViewer
+                        ID="rptViewerMdsCasemix"
+                        runat="server"
+                        Width="100%"
+                        Height="100%"
+                        AsyncRendering="False"
+                        SizeToReportContent="True">
+                    </telerik:ReportViewer>
+                </div>
+
+            </div>
+
+        </div>
+
+    </asp:Panel>
+
+    <%-- Viewer normal untuk report lainnya --%>
+    <asp:Panel ID="pnlStandardViewer" runat="server">
+
+        <telerik:ReportViewer
+            ID="rptViewer"
+            runat="server"
+            Width="100%"
+            Height="100%"
+            AsyncRendering="False"
+            SizeToReportContent="True">
         </telerik:ReportViewer>
-        <asp:Literal ID="ltEmbed" runat="server" />
+
+    </asp:Panel>
+
+    <asp:Literal ID="ltEmbed" runat="server" />
     </form>
 
     <script language="javascript" type="text/javascript">
         ResizeReport();
 
         function ResizeReport() {
-            var viewer = document.getElementById("<%= rptViewer.ClientID %>");
             var htmlheight = document.documentElement.clientHeight;
-            viewer.style.height = (htmlheight - 50) + "px";
+
+            var viewer = document.getElementById("<%= rptViewer.ClientID %>");
+            var viewerMdsAwal = document.getElementById("<%= rptViewerMdsAwal.ClientID %>");
+            var viewerMdsCasemix = document.getElementById("<%= rptViewerMdsCasemix.ClientID %>");
+
+            if (viewer)
+                viewer.style.height = (htmlheight - 50) + "px";
+
+            if (viewerMdsAwal)
+                viewerMdsAwal.style.height = (htmlheight - 110) + "px";
+
+            if (viewerMdsCasemix)
+                viewerMdsCasemix.style.height = (htmlheight - 110) + "px";
         }
 
         window.onresize = function resize() { ResizeReport(); }

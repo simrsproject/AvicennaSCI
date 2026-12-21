@@ -169,6 +169,21 @@
                 }
                 ContinueAutoSave();
             }
+
+            function closeCasemixWindowAndRefresh() {
+                var oWnd = null;
+
+                if (window.radWindow) {
+                    oWnd = window.radWindow;
+                }
+                else if (window.frameElement && window.frameElement.radWindow) {
+                    oWnd = window.frameElement.radWindow;
+                }
+
+                if (oWnd) {
+                    oWnd.close();
+                }
+            }
         </script>
     </telerik:RadCodeBlock>
     <telerik:RadWindow runat="server" Animation="None" Width="800px" Height="620px" Behavior="Move, Close,Maximize,Resize"

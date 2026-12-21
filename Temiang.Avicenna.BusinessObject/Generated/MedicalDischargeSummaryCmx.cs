@@ -226,7 +226,8 @@ namespace Temiang.Avicenna.BusinessObject
                         case "Instruction5": this.str.Instruction5 = (string)value; break;
                         case "IsInstruction6": this.str.IsInstruction6 = (string)value; break;
                         case "Instruction6": this.str.Instruction6 = (string)value; break;
-                        case "IsNeedDPJPValidation": this.str.Instruction6 = (string)value; break;
+                        case "IsNeedDPJPValidation": this.str.IsNeedDPJPValidation = (string)value; break;
+                        case "IsDPJPApproved": this.str.IsDPJPApproved = (string)value; break;
                     }
                 }
                 else
@@ -307,6 +308,11 @@ namespace Temiang.Avicenna.BusinessObject
 
                             if (value == null || value is System.Boolean)
                                 this.IsNeedDPJPValidation = (System.Boolean?)value;
+                            break;
+                        case "IsDPJPApproved":
+
+                            if (value == null || value is System.Boolean)
+                                this.IsDPJPApproved = (System.Boolean?)value;
                             break;
 
                         default:
@@ -1299,6 +1305,21 @@ namespace Temiang.Avicenna.BusinessObject
                 base.SetSystemBoolean(MedicalDischargeSummaryCmxMetadata.ColumnNames.IsNeedDPJPValidation, value);
             }
         }
+        /// <summary>
+        /// Maps to MedicalDischargeSummaryCmx.IsDPJPApproved
+        /// </summary>
+        virtual public System.Boolean? IsDPJPApproved
+        {
+            get
+            {
+                return base.GetSystemBoolean(MedicalDischargeSummaryCmxMetadata.ColumnNames.IsDPJPApproved);
+            }
+
+            set
+            {
+                base.SetSystemBoolean(MedicalDischargeSummaryCmxMetadata.ColumnNames.IsDPJPApproved, value);
+            }
+        }
 
         #endregion
 
@@ -2230,6 +2251,20 @@ namespace Temiang.Avicenna.BusinessObject
                     else entity.IsNeedDPJPValidation = Convert.ToBoolean(value);
                 }
             }
+            public System.String IsDPJPApproved
+            {
+                get
+                {
+                    System.Boolean? data = entity.IsDPJPApproved;
+                    return (data == null) ? String.Empty : Convert.ToString(data);
+                }
+
+                set
+                {
+                    if (value == null || value.Length == 0) entity.IsDPJPApproved = null;
+                    else entity.IsDPJPApproved = Convert.ToBoolean(value);
+                }
+            }
             private esMedicalDischargeSummaryCmx entity;
         }
         #endregion
@@ -2792,6 +2827,13 @@ namespace Temiang.Avicenna.BusinessObject
             get
             {
                 return new esQueryItem(this, MedicalDischargeSummaryCmxMetadata.ColumnNames.IsNeedDPJPValidation, esSystemType.Boolean);
+            }
+        }
+        public esQueryItem IsDPJPApproved
+        {
+            get
+            {
+                return new esQueryItem(this, MedicalDischargeSummaryCmxMetadata.ColumnNames.IsDPJPApproved, esSystemType.Boolean);
             }
         }
 
@@ -3553,6 +3595,10 @@ namespace Temiang.Avicenna.BusinessObject
             c.IsNullable = true;
             _columns.Add(c);
 
+            c = new esColumnMetadata(MedicalDischargeSummaryCmxMetadata.ColumnNames.IsDPJPApproved, 65, typeof(System.Boolean), esSystemType.Boolean);
+            c.PropertyName = MedicalDischargeSummaryCmxMetadata.PropertyNames.IsDPJPApproved;
+            c.IsNullable = true;
+            _columns.Add(c);
 
         }
         #endregion
@@ -3645,6 +3691,7 @@ namespace Temiang.Avicenna.BusinessObject
             public const string IsInstruction6 = "IsInstruction6";
             public const string Instruction6 = "Instruction6";
             public const string IsNeedDPJPValidation = "IsNeedDPJPValidation";
+            public const string IsDPJPApproved = "IsDPJPApproved";
         }
         #endregion
 
@@ -3716,6 +3763,7 @@ namespace Temiang.Avicenna.BusinessObject
             public const string IsInstruction6 = "IsInstruction6";
             public const string Instruction6 = "Instruction6";
             public const string IsNeedDPJPValidation = "IsNeedDPJPValidation";
+            public const string IsDPJPApproved = "IsDPJPApproved";
         }
         #endregion
 
@@ -3824,7 +3872,7 @@ namespace Temiang.Avicenna.BusinessObject
                 meta.AddTypeMap("IsInstruction6", new esTypeMap("bit", "System.Boolean"));
                 meta.AddTypeMap("Instruction6", new esTypeMap("varchar", "System.String"));
                 meta.AddTypeMap("IsNeedDPJPValidation", new esTypeMap("bit", "System.Boolean"));
-
+                meta.AddTypeMap("IsDPJPApproved", new esTypeMap("bit", "System.Boolean"));
 
                 meta.Source = "MedicalDischargeSummaryCmx";
                 meta.Destination = "MedicalDischargeSummaryCmx";

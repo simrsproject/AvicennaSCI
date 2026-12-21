@@ -232,6 +232,7 @@ namespace Temiang.Avicenna.Module.RADT.Cpoe
         {
             base.OnLoad(e);
 
+            
             if (!IsPostBack)
             {
                 if (string.IsNullOrWhiteSpace(cboParamedicTeam.SelectedValue))
@@ -239,6 +240,8 @@ namespace Temiang.Avicenna.Module.RADT.Cpoe
 
                 if (string.IsNullOrEmpty(Request.QueryString["medno"]))
                     RestoreValueFromCookie("EmrList");
+
+                LoadMdsValidationCount();
             }
 
             // Update pnlFilterInPatient
@@ -3459,6 +3462,54 @@ namespace Temiang.Avicenna.Module.RADT.Cpoe
                 }
             }
             return queColl;
+        }
+
+        private void LoadMdsValidationCount()
+        {
+            lblMdsValidationCount.Text = "0";
+
+            var paramedicID = AppSession.UserLogin.ParamedicID;
+
+            if (string.IsNullOrEmpty(paramedicID))
+                return;
+
+            var qr = new RegistrationQuery("r");
+            var mdsCmx = new MedicalDischargeSummaryCmxQuery("mdsCmx");
+
+            qr.Select(qr.RegistrationNo);
+
+            qr.InnerJoin(mdsCmx)
+                .On(qr.RegistrationNo == mdsCmx.RegistrationNo);
+
+            qr.Where(
+                qr.IsClosed == false,
+                qr.IsVoid == false,
+                mdsCmx.IsNeedDPJPValidation == true
+            );
+
+            DataTable tbl = qr.LoadDataTable();
+
+            int count = 0;
+
+            foreach (DataRow row in tbl.Rows)
+            {
+                string registrationNo = row["RegistrationNo"].ToString();
+
+                if (ParamedicTeam.IsParamedicTeamStatusDpjp(
+                    registrationNo,
+                    paramedicID))
+                {
+                    count++;
+                }
+            }
+
+            lblMdsValidationCount.Text = count.ToString();
+        }
+
+        // Refresh otomatis setiap 30 detik
+        protected void tmrMdsValidation_Tick(object sender, EventArgs e)
+        {
+            LoadMdsValidationCount();
         }
     }
 }

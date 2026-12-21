@@ -94,6 +94,8 @@ namespace Temiang.Avicenna
 
                 AppSession.UserLogin = _userLogin;
 
+                Session["ShowMdsValidationPopup"] = true;
+
                 Page.Response.Redirect(returnUrl);
             }
             else if (txtPassword.Text == AppSession.Parameter.DefaultUserPassword)
@@ -108,6 +110,8 @@ namespace Temiang.Avicenna
                 HttpContext.Current.Session.RemoveAll();
 
                 AppSession.UserLogin = _userLogin;
+
+                Session["ShowMdsValidationPopup"] = true;
 
                 ReConsolidateRecord();
 
@@ -221,6 +225,9 @@ namespace Temiang.Avicenna
                 //ClearCookies();
 
                 AppSession.UserLogin = _userLogin;
+
+                Session["ShowMdsValidationPopup"] = true;
+
                 Page.Response.Redirect(returnUrl);
             }
             else
@@ -229,6 +236,9 @@ namespace Temiang.Avicenna
                 //ClearCookies();
 
                 AppSession.UserLogin = _userLogin;
+
+                Session["ShowMdsValidationPopup"] = true;
+
                 Page.Response.Redirect("~/Default.aspx");
             }
         }

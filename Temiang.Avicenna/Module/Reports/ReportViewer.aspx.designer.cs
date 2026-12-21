@@ -51,6 +51,24 @@ namespace Temiang.Avicenna.Module.Reports
         protected global::Telerik.Web.UI.RadWindow winAction;
 
         /// <summary>
+        /// btnApprove control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnApprove;
+
+        /// <summary>
+        /// btnNotApprove control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnNotApprove;
+
+        /// <summary>
         /// btnDirectPrint control.
         /// </summary>
         /// <remarks>
@@ -103,6 +121,42 @@ namespace Temiang.Avicenna.Module.Reports
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::Telerik.Web.UI.RadComboBox cboViewerType;
+
+        /// <summary>
+        /// pnlMdsCompare control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlMdsCompare;
+
+        /// <summary>
+        /// rptViewerMdsAwal control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::Telerik.ReportViewer.WebForms.ReportViewer rptViewerMdsAwal;
+
+        /// <summary>
+        /// rptViewerMdsCasemix control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::Telerik.ReportViewer.WebForms.ReportViewer rptViewerMdsCasemix;
+
+        /// <summary>
+        /// pnlStandardViewer control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlStandardViewer;
 
         /// <summary>
         /// rptViewer control.

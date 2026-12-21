@@ -510,6 +510,42 @@ namespace Temiang.Avicenna.Module.RADT.Cpoe
         protected global::System.Web.UI.WebControls.ImageButton btnCloseClinic;
 
         /// <summary>
+        /// upMdsValidation control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.UpdatePanel upMdsValidation;
+
+        /// <summary>
+        /// tmrMdsValidation control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.Timer tmrMdsValidation;
+
+        /// <summary>
+        /// lnkMdsValidation control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HyperLink lnkMdsValidation;
+
+        /// <summary>
+        /// lblMdsValidationCount control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblMdsValidationCount;
+
+        /// <summary>
         /// pnlQCaller control.
         /// </summary>
         /// <remarks>

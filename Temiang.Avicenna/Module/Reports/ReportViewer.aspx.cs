@@ -279,44 +279,576 @@ namespace Temiang.Avicenna.Module.Reports
             ShowReport();
         }
 
+        private string GetMdsRegistrationNo()
+        {
+            if (AppSession.PrintJobParameters == null)
+                return string.Empty;
+
+            foreach (PrintJobParameter parameter in AppSession.PrintJobParameters)
+            {
+                if (parameter.Name.Equals(
+                    "p_RegistrationNo",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    return parameter.ValueString;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private bool IsMdsReport()
+        {
+            var prg = new AppProgram();
+
+            if (!prg.LoadByPrimaryKey(AppSession.PrintJobReportID))
+                return false;
+
+            return prg.ProgramID == "SLP.01.0089";
+        }
+
+        private PrintJobParameterCollection CreateMdsPrintParameters(
+        PrintJobParameterCollection sourceParameters,
+        string isCasemix)
+        {
+            var parameters = new PrintJobParameterCollection();
+
+            if (sourceParameters != null)
+            {
+                foreach (PrintJobParameter parameter in sourceParameters)
+                {
+                    if (parameter.Name.Equals(
+                        "p_IsForCasemix",
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    parameters.AddNew(
+                        parameter.Name,
+                        parameter.ValueString,
+                        parameter.ValueNumeric,
+                        parameter.ValueDateTime
+                    );
+                }
+            }
+
+            // Parameter pembeda MDS Awal dan Revisi Casemix.
+            parameters.AddNew("p_IsForCasemix", isCasemix);
+
+            return parameters;
+        }
+
+        private void CopyMdsCaseMixPrescriptionHome(string registrationNo)
+        {
+            // Load Home Prescription Casemix
+            var sources = new MedicalDischargeSummaryPrescHomeCmxCollection();
+            sources.Query.Where(sources.Query.RegistrationNo == registrationNo);
+            sources.Query.Load();
+
+            // Load Home Prescription EMR
+            var destinations = new MedicationReceiveCollection();
+            destinations.Query.Where(
+                destinations.Query.RegistrationNo == registrationNo,
+                destinations.Query.IsBroughtHome == true
+            );
+            destinations.Query.Load();
+
+            // Hapus home prescription EMR sebelumnya
+            destinations.MarkAllAsDeleted();
+            destinations.Save();
+
+            // Copy dari Casemix ke EMR
+            foreach (var source in sources)
+            {
+                var destination = destinations.AddNew();
+
+                foreach (esColumnMetadata col in destination.es.Meta.Columns)
+                {
+                    destination.SetColumn(
+                        col.Name,
+                        source.GetColumn(col.Name)
+                    );
+                }
+            }
+
+            destinations.Save();
+        }
+
+        private void CopyMdsCaseMixReferExternal(string registrationNo)
+        {
+            // Hapus ReferExternal EMR sebelumnya
+            var destination = new ReferExternal();
+
+            if (destination.LoadByPrimaryKey(registrationNo))
+            {
+                destination.MarkAsDeleted();
+                destination.Save();
+            }
+
+            // Load ReferExternal Casemix
+            var source = new ReferExternalCmx();
+
+            if (source.LoadByPrimaryKey(registrationNo))
+            {
+                destination = new ReferExternal();
+
+                foreach (esColumnMetadata col in destination.es.Meta.Columns)
+                {
+                    destination.SetColumn(
+                        col.Name,
+                        source.GetColumn(col.Name)
+                    );
+                }
+
+                destination.Save();
+            }
+        }
+
+        private void CopyMdsCaseMixBodyDiagram(string registrationNo)
+        {
+            var sources = new MedicalDischargeSummaryBodyDiagramCmxCollection();
+            sources.Query.Where(sources.Query.RegistrationNo == registrationNo);
+            sources.Query.Load();
+
+            var destinations = new MedicalDischargeSummaryBodyDiagramCollection();
+            destinations.Query.Where(destinations.Query.RegistrationNo == registrationNo);
+            destinations.Query.Load();
+
+            destinations.MarkAllAsDeleted();
+            destinations.Save();
+
+            foreach (var source in sources)
+            {
+                var destination = destinations.AddNew();
+
+                foreach (esColumnMetadata col in destination.es.Meta.Columns)
+                {
+                    destination.SetColumn(
+                        col.Name,
+                        source.GetColumn(col.Name)
+                    );
+                }
+            }
+
+            destinations.Save();
+        }
+
+        private void CopyMdsCaseMixDiagnose(string registrationNo)
+        {
+            var sources = new MedicalDischargeSummaryDiagnoseCmxCollection();
+            sources.Query.Where(sources.Query.RegistrationNo == registrationNo);
+            sources.Query.Load();
+
+            var destinations = new MedicalDischargeSummaryDiagnoseCollection();
+            destinations.Query.Where(destinations.Query.RegistrationNo == registrationNo);
+            destinations.Query.Load();
+
+            destinations.MarkAllAsDeleted();
+            destinations.Save();
+
+            foreach (var source in sources)
+            {
+                var destination = destinations.AddNew();
+
+                foreach (esColumnMetadata col in destination.es.Meta.Columns)
+                {
+                    destination.SetColumn(
+                        col.Name,
+                        source.GetColumn(col.Name)
+                    );
+                }
+            }
+
+            destinations.Save();
+        }
+
+        private void CopyMdsCaseMixProcedure(string registrationNo)
+        {
+            var sources = new MedicalDischargeSummaryProcedureCmxCollection();
+            sources.Query.Where(sources.Query.RegistrationNo == registrationNo);
+            sources.Query.Load();
+
+            var destinations = new MedicalDischargeSummaryProcedureCollection();
+            destinations.Query.Where(destinations.Query.RegistrationNo == registrationNo);
+            destinations.Query.Load();
+
+            destinations.MarkAllAsDeleted();
+            destinations.Save();
+
+            foreach (var source in sources)
+            {
+                var destination = destinations.AddNew();
+
+                foreach (esColumnMetadata col in destination.es.Meta.Columns)
+                {
+                    destination.SetColumn(
+                        col.Name,
+                        source.GetColumn(col.Name)
+                    );
+                }
+            }
+
+            destinations.Save();
+        }
+
+        private void ApproveMdsCaseMix()
+        {
+            string RegistrationNo = GetMdsRegistrationNo();
+
+            if (string.IsNullOrEmpty(RegistrationNo))
+            {
+                throw new Exception("Registration No not found.");
+            }
+
+            using (var trans = new esTransactionScope())
+            {
+                // 1. Load MDS Casemix
+                var medsumCmx = new MedicalDischargeSummaryCmx();
+
+                if (!medsumCmx.LoadByPrimaryKey(RegistrationNo))
+                {
+                    throw new Exception("MDS Casemix data not found.");
+                }
+
+                // 2. Load MDS EMR
+                var medsum = new MedicalDischargeSummary();
+
+                if (!medsum.LoadByPrimaryKey(RegistrationNo))
+                {
+                    throw new Exception("MDS EMR data not found.");
+                }
+
+                // Simpan DocumentDate asli dari EMR
+                var originalDocumentDate = medsum.DocumentDate;
+
+                // 3. Copy data utama Casemix ke EMR
+                foreach (esColumnMetadata col in medsum.es.Meta.Columns)
+                {
+                    medsum.SetColumn(
+                        col.Name,
+                        medsumCmx.GetColumn(col.Name)
+                    );
+                }
+
+                // Kembalikan DocumentDate asli
+                medsum.DocumentDate = originalDocumentDate;
+
+                // Update audit
+                medsum.LastUpdateByUserID = AppSession.UserLogin.UserID;
+                medsum.LastUpdateDateTime = DateTime.Now;
+
+                medsum.Save();
+
+                // 4. Copy tabel pendukung
+                CopyMdsCaseMixProcedure(RegistrationNo);
+                CopyMdsCaseMixDiagnose(RegistrationNo);
+                CopyMdsCaseMixBodyDiagram(RegistrationNo);
+                CopyMdsCaseMixReferExternal(RegistrationNo);
+                CopyMdsCaseMixPrescriptionHome(RegistrationNo);
+
+                // 5. Selesaikan status validasi DPJP
+                medsumCmx.IsNeedDPJPValidation = false;
+                medsumCmx.LastUpdateByUserID = AppSession.UserLogin.UserID;
+                medsumCmx.LastUpdateDateTime = DateTime.Now;
+                medsumCmx.Save();
+
+                // Commit seluruh transaksi
+                trans.Complete();
+            }
+        }
+
+        protected void btnApprove_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                // Pastikan user adalah DPJP
+                if (AppSession.UserLogin.SRUserType != "DTR")
+                {
+                    throw new Exception("Hanya DPJP yang dapat melakukan Approve MDS.");
+                }
+
+                // Pastikan program yang dibuka adalah MDS
+                if (!IsMdsReport())
+                {
+                    throw new Exception("Proses Approve hanya berlaku untuk MDS.");
+                }
+
+                // Proses copy MDS Casemix ke MDS EMR
+                ApproveMdsCaseMix();
+
+                string registrationNo = GetMdsRegistrationNo();
+                var medsumCmx = new MedicalDischargeSummaryCmx();
+
+                if (medsumCmx.LoadByPrimaryKey(registrationNo))
+                {
+                    medsumCmx.IsDPJPApproved = true;
+                    medsumCmx.Save();
+                }
+
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "mdsApproved",
+                    "alert('MDS Casemix berhasil di-Approve dan disimpan ke EMR.');",
+                    true
+                );
+
+                // Refresh report dan status tombol
+                ShowReport();
+            }
+            catch (Exception ex)
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "mdsApproveError",
+                    "alert(" +
+                    System.Web.HttpUtility.JavaScriptStringEncode(ex.Message, true) +
+                    ");",
+                    true
+                );
+            }
+
+            ScriptManager.RegisterStartupScript(
+                this,
+                this.GetType(),
+                "RefreshMdsReport",
+                "refreshMdsReportViewer();",
+                true
+            );
+        }
+
+        protected void btnNotApprove_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                if (AppSession.UserLogin.SRUserType != "DTR")
+                    throw new Exception("Hanya DPJP yang dapat melakukan Not Approve MDS.");
+
+                if (!IsMdsReport())
+                    throw new Exception("Proses Not Approve hanya berlaku untuk MDS.");
+
+                string registrationNo = GetMdsRegistrationNo();
+
+                if (string.IsNullOrEmpty(registrationNo))
+                    throw new Exception("Registration No tidak ditemukan.");
+
+                var mdsCmx = new MedicalDischargeSummaryCmx();
+
+                if (!mdsCmx.LoadByPrimaryKey(registrationNo))
+                    throw new Exception("MDS Casemix tidak ditemukan.");
+
+                if (!(mdsCmx.IsNeedDPJPValidation ?? false))
+                    throw new Exception("MDS Casemix sudah tidak membutuhkan validasi DPJP.");
+
+                // Ambil data registrasi
+                var reg = new Registration();
+
+                if (!reg.LoadByPrimaryKey(registrationNo))
+                    throw new Exception("Data Registration tidak ditemukan.");
+
+                string fregno = reg.FromRegistrationNo ?? string.Empty;
+                string patientID = reg.PatientID;
+                string regType = reg.SRRegistrationType;
+
+                // Ambil ParamedicID dari parameter report
+                string parid = reg.ParamedicID ?? string.Empty;
+
+                foreach (PrintJobParameter parameter in AppSession.PrintJobParameters)
+                {
+                    if (parameter.Name.IndexOf(
+                        "paramedicid",
+                        StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        if (!string.IsNullOrWhiteSpace(parameter.ValueString))
+                            parid = parameter.ValueString;
+
+                        break;
+                    }
+                }
+
+                string script = string.Format(
+                    "entryResumeMedisNotApprove('{0}','{1}','{2}','{3}','{4}');",
+                    HttpUtility.JavaScriptStringEncode(registrationNo),
+                    HttpUtility.JavaScriptStringEncode(fregno),
+                    HttpUtility.JavaScriptStringEncode(parid),
+                    HttpUtility.JavaScriptStringEncode(regType),
+                    HttpUtility.JavaScriptStringEncode(patientID)
+                );
+
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "openMdsNotApprove",
+                    script,
+                    true
+                );
+            }
+            catch (Exception ex)
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    GetType(),
+                    "mdsNotApproveError",
+                    "alert(" + HttpUtility.JavaScriptStringEncode(ex.Message, true) + ");",
+                    true
+                );
+            }
+        }
+
         private void ShowReport()
         {
+            string registrationNo = GetMdsRegistrationNo();
             var reportName = string.Empty;
             var programCategory = string.Empty;
             bool isDirectPrintEnable = false;
 
-            rptViewer.ViewMode = AppSession.Parameter.IsRptInPreviewMode ? Telerik.ReportViewer.WebForms.ViewMode.PrintPreview : Telerik.ReportViewer.WebForms.ViewMode.Interactive;
+            rptViewer.ViewMode = AppSession.Parameter.IsRptInPreviewMode
+                ? Telerik.ReportViewer.WebForms.ViewMode.PrintPreview
+                : Telerik.ReportViewer.WebForms.ViewMode.Interactive;
+
+            rptViewerMdsAwal.ViewMode = rptViewer.ViewMode;
+            rptViewerMdsCasemix.ViewMode = rptViewer.ViewMode;
 
             var prg = new AppProgram();
             prg.LoadByPrimaryKey(AppSession.PrintJobReportID);
-            Page.Title = "Print Preview " + prg.ProgramName;
-            cboViewerType.SelectedValue = string.IsNullOrEmpty(prg.AccessKey) ? "1" : prg.AccessKey;
 
-            if (cboViewerType.SelectedValue == "1")
+            Page.Title = "Print Preview " + prg.ProgramName;
+
+            cboViewerType.SelectedValue =
+                string.IsNullOrEmpty(prg.AccessKey) ? "1" : prg.AccessKey;
+
+            bool isMds = IsMdsReport();
+            bool isDpjp = AppSession.UserLogin.SRUserType == "DTR";
+
+            btnApprove.Visible = isMds && isDpjp;
+            btnNotApprove.Visible = isMds && isDpjp;
+
+            //btnApprove.Enabled = false;
+            //btnNotApprove.Enabled = false;
+
+            if (isMds && isDpjp && !string.IsNullOrEmpty(registrationNo))
+            {
+                var mdsCmx = new MedicalDischargeSummaryCmx();
+
+                if (mdsCmx.LoadByPrimaryKey(registrationNo))
+                {
+                    bool isNeedValidation = mdsCmx.IsNeedDPJPValidation ?? false;
+
+                    btnApprove.Enabled = isNeedValidation;
+                    btnNotApprove.Enabled = isNeedValidation;
+                }
+            }
+
+            if (cboViewerType.SelectedValue == "1" || isMds)
             {
                 ltEmbed.Visible = false;
-                var rpt = InitializedReportDocument(ref reportName, ref isDirectPrintEnable, ref programCategory);
-                if (rpt != null) rptViewer.Report = rpt;
-            }
-            else
-            {
-                rptViewer.Visible = false;
 
-                var appProgramHC = new AppProgramHealthcare();
-                if (appProgramHC.LoadByPrimaryKey(prg.ProgramID, AppSession.Parameter.HealthcareInitial))
+                if (isMds)
                 {
-                    isDirectPrintEnable = appProgramHC.IsDirectPrintEnable ?? false;
+                    // Tampilkan layout khusus MDS.
+                    pnlMdsCompare.Visible = true;
+                    pnlStandardViewer.Visible = false;
+
+                    // Parameter MDS Awal DPJP.
+                    var parametersDpjp = CreateMdsPrintParameters(
+                        AppSession.PrintJobParameters,
+                        "0"
+                    );
+
+                    // Parameter MDS Revisi Casemix.
+                    var parametersCasemix = CreateMdsPrintParameters(
+                        AppSession.PrintJobParameters,
+                        "1"
+                    );
+
+                    string reportNameDpjp = string.Empty;
+                    string categoryDpjp = string.Empty;
+                    bool directPrintDpjp = false;
+
+                    string reportNameCasemix = string.Empty;
+                    string categoryCasemix = string.Empty;
+                    bool directPrintCasemix = false;
+
+                    // Generate report MDS Awal.
+                    var reportDpjp = InitializedReportDocument(
+                        ref reportNameDpjp,
+                        ref directPrintDpjp,
+                        ref categoryDpjp,
+                        AppSession.Parameter.HealthcareInitial,
+                        AppSession.PrintJobReportID,
+                        parametersDpjp
+                    );
+
+                    // Generate report MDS Revisi Casemix.
+                    var reportCasemix = InitializedReportDocument(
+                        ref reportNameCasemix,
+                        ref directPrintCasemix,
+                        ref categoryCasemix,
+                        AppSession.Parameter.HealthcareInitial,
+                        AppSession.PrintJobReportID,
+                        parametersCasemix
+                    );
+
+                    if (reportDpjp != null)
+                        rptViewerMdsAwal.Report = reportDpjp;
+
+                    if (reportCasemix != null)
+                        rptViewerMdsCasemix.Report = reportCasemix;
+
+                    isDirectPrintEnable =
+                        directPrintDpjp || directPrintCasemix;
                 }
                 else
                 {
-                    isDirectPrintEnable = prg.IsDirectPrintEnable ?? false;
+                    // Report selain MDS tetap menggunakan viewer lama.
+                    pnlMdsCompare.Visible = false;
+                    pnlStandardViewer.Visible = true;
+
+                    var rpt = InitializedReportDocument(
+                        ref reportName,
+                        ref isDirectPrintEnable,
+                        ref programCategory
+                    );
+
+                    if (rpt != null)
+                        rptViewer.Report = rpt;
+                }
+            }
+            else
+            {
+                // Mode PDF tetap menggunakan mekanisme lama.
+                pnlMdsCompare.Visible = false;
+                pnlStandardViewer.Visible = false;
+
+                rptViewer.Visible = false;
+
+                var appProgramHC = new AppProgramHealthcare();
+
+                if (appProgramHC.LoadByPrimaryKey(
+                    prg.ProgramID,
+                    AppSession.Parameter.HealthcareInitial))
+                {
+                    isDirectPrintEnable =
+                        appProgramHC.IsDirectPrintEnable ?? false;
+                }
+                else
+                {
+                    isDirectPrintEnable =
+                        prg.IsDirectPrintEnable ?? false;
                 }
 
                 string embed = "<object id=\"cssLiteral\" data=\"{0}{1}\" type=\"application/pdf\">";
                 embed += "If you are unable to view file, you can download from <a href = \"{0}{1}&download=1\">here</a>";
                 embed += " or download <a target = \"_blank\" href = \"http://get.adobe.com/reader/\">Adobe PDF Reader</a> to view the file.";
                 embed += "</object>";
-                ltEmbed.Text = string.Format(embed, ResolveUrl("ReportViewerHandler.ashx?id="), string.Empty);
+
+                ltEmbed.Text = string.Format(
+                    embed,
+                    ResolveUrl("ReportViewerHandler.ashx?id="),
+                    string.Empty
+                );
             }
 
             btnDirectPrint.Enabled = isDirectPrintEnable;

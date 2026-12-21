@@ -46,6 +46,58 @@
                 background-color: #f0f0f0;
                 text-decoration: none !important;
             }
+
+            .btn-mds-validation {
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                width: 110px;
+                height: 75px;
+                margin: 5px;
+                border: 1px solid #b8d4f5;
+                border-radius: 5px;
+                background-color: #eaf3ff;
+                color: #174a82 !important;
+                text-decoration: none !important;
+                transition: all 0.2s ease;
+            }
+
+            .btn-mds-validation:hover {
+                background-color: #d7eaff;
+                border-color: #174a82;
+                transform: translateY(-2px);
+                box-shadow: 0 3px 7px rgba(0, 0, 0, 0.15);
+                text-decoration: none !important;
+            }
+
+            .btn-mds-validation i {
+                font-size: 23px;
+                margin-bottom: 4px;
+            }
+
+            .btn-mds-validation .mds-title {
+                font-size: 12px;
+                font-weight: bold;
+            }
+
+            .btn-mds-validation .mds-count {
+                position: absolute;
+                top: -8px;
+                right: -8px;
+                min-width: 23px;
+                height: 23px;
+                padding: 2px 6px;
+                border-radius: 15px;
+                background-color: #dc3545;
+                color: white;
+                font-size: 12px;
+                font-weight: bold;
+                text-align: center;
+                line-height: 19px;
+                border: 2px solid white;
+            }
         </style>
 
         <script type="text/javascript">
@@ -727,6 +779,46 @@
                         <asp:ImageButton ID="btnCloseClinic" runat="server" ImageUrl="~/Images/doctor_with_closed_sign.png"
                             OnClientClick="javascript:openWinCloseClinic();return false;" />
                     </fieldset>
+                </td>
+                <td style="vertical-align: top; text-align: center; width: 125px;">
+
+                    <asp:UpdatePanel
+                        ID="upMdsValidation"
+                        runat="server"
+                        UpdateMode="Conditional">
+
+                        <ContentTemplate>
+
+                            <asp:Timer
+                                ID="tmrMdsValidation"
+                                runat="server"
+                                Interval="30000"
+                                OnTick="tmrMdsValidation_Tick" />
+
+                            <asp:HyperLink
+                                ID="lnkMdsValidation"
+                                runat="server"
+                                NavigateUrl="~/Module/RADT/Bpjs/Casemix/CasemixPhysicianInChargeValidation.aspx?clearRegistrationDate=1"
+                                CssClass="btn-mds-validation"
+                                ToolTip="Open MDS Validation">
+
+                                <span class="mds-count">
+                                    <asp:Label
+                                        ID="lblMdsValidationCount"
+                                        runat="server"
+                                        Text="0" />
+                                </span>
+
+                                <i class="fas fa-clipboard-check"></i>
+
+                                <span class="mds-title">MDS Validation</span>
+
+                            </asp:HyperLink>
+
+                        </ContentTemplate>
+
+                    </asp:UpdatePanel>
+
                 </td>
                 <td style="vertical-align: central;">
                     <fieldset id="pnlQCaller" style="width: 180px; height: 210px; text-align:center; padding: 5px;" runat="server" visible="false">

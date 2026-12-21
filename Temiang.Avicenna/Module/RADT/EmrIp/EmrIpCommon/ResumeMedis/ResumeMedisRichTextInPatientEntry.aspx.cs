@@ -54,6 +54,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr
     {
         private bool IsCallFromCaseMix => Request.QueryString["csmix"] == "1";
         private bool IsToValidate => Request.QueryString["toValidate"] == "1";
+        private bool IsDpjpNotApprove => Request.QueryString["dpjpNotApprove"] == "1";
         protected void Page_Init(object sender, EventArgs e)
         {
             if (IsCallFromCaseMix)
@@ -1707,6 +1708,97 @@ namespace Temiang.Avicenna.Module.RADT.Emr
         }
         #endregion
 
+        private void CopyFromMdsCaseMixToEmr()
+        {
+            // 1. Copy MedicalDischargeSummaryCmx -> MedicalDischargeSummary
+            var medsumCmx = new MedicalDischargeSummaryCmx();
+
+            if (!medsumCmx.LoadByPrimaryKey(RegistrationNo))
+            {
+                throw new InvalidOperationException(
+                    "Data MedicalDischargeSummaryCmx tidak ditemukan."
+                );
+            }
+
+            // Reset validasi DPJP setelah DPJP melakukan Save dari Casemix
+            medsumCmx.IsNeedDPJPValidation = false;
+            medsumCmx.IsDPJPApproved = false;
+            medsumCmx.Save();
+
+            var medsum = new MedicalDischargeSummary();
+
+            if (!medsum.LoadByPrimaryKey(RegistrationNo))
+            {
+                medsum = new MedicalDischargeSummary();
+                medsum.RegistrationNo = RegistrationNo;
+            }
+
+            foreach (esColumnMetadata col in medsum.es.Meta.Columns)
+            {
+                medsum.SetColumn(col.Name, medsumCmx.GetColumn(col.Name));
+            }
+
+            medsum.Save();
+
+
+            // 2. Copy MedicalDischargeSummaryProcedureCmx -> MedicalDischargeSummaryProcedure
+            var procCmxs = new MedicalDischargeSummaryProcedureCmxCollection();
+            procCmxs.Query.Where(
+                procCmxs.Query.RegistrationNo == RegistrationNo
+            );
+            procCmxs.Query.Load();
+
+            var procs = new MedicalDischargeSummaryProcedureCollection();
+            procs.Query.Where(
+                procs.Query.RegistrationNo == RegistrationNo
+            );
+            procs.Query.Load();
+
+            procs.MarkAllAsDeleted();
+            procs.Save();
+
+            foreach (var procCmx in procCmxs)
+            {
+                var proc = procs.AddNew();
+
+                foreach (esColumnMetadata col in proc.es.Meta.Columns)
+                {
+                    proc.SetColumn(col.Name, procCmx.GetColumn(col.Name));
+                }
+            }
+
+            procs.Save();
+
+
+            // 3. Copy MedicalDischargeSummaryDiagnoseCmx -> MedicalDischargeSummaryDiagnose
+            var diagCmxs = new MedicalDischargeSummaryDiagnoseCmxCollection();
+            diagCmxs.Query.Where(
+                diagCmxs.Query.RegistrationNo == RegistrationNo
+            );
+            diagCmxs.Query.Load();
+
+            var diags = new MedicalDischargeSummaryDiagnoseCollection();
+            diags.Query.Where(
+                diags.Query.RegistrationNo == RegistrationNo
+            );
+            diags.Query.Load();
+
+            diags.MarkAllAsDeleted();
+            diags.Save();
+
+            foreach (var diagCmx in diagCmxs)
+            {
+                var diag = diags.AddNew();
+
+                foreach (esColumnMetadata col in diag.es.Meta.Columns)
+                {
+                    diag.SetColumn(col.Name, diagCmx.GetColumn(col.Name));
+                }
+            }
+
+            diags.Save();
+        }
+
         private void SaveMedicalResume(ValidateArgs args)
         {
             // Save for registration selected in main EMR
@@ -1729,7 +1821,12 @@ namespace Temiang.Avicenna.Module.RADT.Emr
                 {
                     mdsDiagnoseCtl.Save();
                     resumeMedisProcedureCtl.Save();
-                    //Commit if success, Rollback if failed
+
+                    if (IsDpjpNotApprove)
+                    {
+                        CopyFromMdsCaseMixToEmr();
+                    }
+
                     trans.Complete();
                 }
             }
@@ -1740,7 +1837,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr
                 CopyToBak();
             }
 
-            if (!IsCallFromCaseMix || IsToValidate)
+            if (!IsCallFromCaseMix || IsToValidate || IsDpjpNotApprove)
             {
                 // Copy ulang ke MDS Casemix selama Mds Casemix belum di approve
                 var mdsCmx = new MedicalDischargeSummaryCmx();
@@ -1760,6 +1857,17 @@ namespace Temiang.Avicenna.Module.RADT.Emr
 
                     // Nothing do
                 }
+            }
+
+            if (IsDpjpNotApprove && !args.IsCancel)
+            {
+                ScriptManager.RegisterStartupScript(
+                    this,
+                    this.GetType(),
+                    "CloseCasemixWindow",
+                    "closeCasemixWindowAndRefresh();",
+                    true
+                );
             }
         }
 
@@ -2564,15 +2672,17 @@ namespace Temiang.Avicenna.Module.RADT.Emr
                 meta.Destination = "MedicalDischargeSummary";
             }
 
-            if (IsCallFromCaseMix)
+            if (IsCallFromCaseMix && !IsDpjpNotApprove)
             {
-                // Langsung lock jika casemix save
+                // Perilaku lama Casemix Centre tetap dipertahankan
                 var mdsCmx = new MedicalDischargeSummaryCmx();
-                mdsCmx.LoadByPrimaryKey(RegistrationNo);
-                mdsCmx.IsApproved = true;
-                mdsCmx.Save();
-            }
 
+                if (mdsCmx.LoadByPrimaryKey(RegistrationNo))
+                {
+                    mdsCmx.IsApproved = true;
+                    mdsCmx.Save();
+                }
+            }
 
             // Save Localist / Body Image 
             if (Session["rimBodyImage"] != null)
