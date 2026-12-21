@@ -524,6 +524,7 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.Antrol
                 && (taskId >= 2 || (taskId == 1 && Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled)))
             {
                 string message;
+                bool refreshHistory = false;
                 try
                 {
                     // The form accepts seconds; keep the original milliseconds for an existing event.
@@ -544,10 +545,51 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.Antrol
                         Response = JsonConvert.SerializeObject(new { Message = message })
                     };
                     audit.Save();
+
+                    // Only attempt a matching pending event; rejected edits must not run other tasks.
+                    var scheduled = new BpjsAntrolTaskQueue();
+                    scheduled.Query.Where(scheduled.Query.Booking == txtNomorBooking.Text.Trim(), scheduled.Query.TaskId == taskId);
+                    if (scheduled.Query.Load() && scheduled.Status == "Pending" && scheduled.EventMs == eventMs)
+                    {
+                        var processed = AntrolTaskQueueProcessor.Run(txtNomorBooking.Text.Trim());
+                        var result = new BpjsAntrolTaskQueue();
+                        result.Query.Where(result.Query.Booking == txtNomorBooking.Text.Trim(), result.Query.TaskId == taskId);
+                        if (result.Query.Load())
+                        {
+                            refreshHistory = result.Status == "Sent";
+                            if (refreshHistory)
+                                message = "Pengiriman berhasil.";
+                            else if (result.Status == "Pending")
+                                message = "Permintaan tersimpan dan menunggu diproses. Silakan periksa Monitoring Task.";
+                            else if (result.Status == "Review")
+                                message = "Pengiriman belum berhasil. " + (result.Detail ?? "Silakan periksa Monitoring Task.");
+                            else
+                                message = "Pengiriman tidak dilanjutkan. Silakan periksa riwayat BPJS dan Monitoring Task.";
+                        }
+                        audit.Response = JsonConvert.SerializeObject(new { Message = message, Processed = processed });
+                        audit.Save();
+                    }
+                    else if (scheduled.Status == "Sent" && scheduled.EventMs == eventMs)
+                    {
+                        refreshHistory = true;
+                    }
                 }
                 catch (Exception ex)
                 {
-                    message = "Penjadwalan belum dapat dikonfirmasi. Periksa Monitoring Task. " + ex.Message;
+                    System.Diagnostics.Trace.TraceError("Antrol manual task processing: " + ex);
+                    message = "Hasil pengiriman belum dapat dipastikan. Silakan periksa Monitoring Task sebelum mencoba kembali.";
+                    refreshHistory = false;
+                }
+                if (refreshHistory)
+                {
+                    try { btnFilter3_Click(null, null); }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Trace.TraceError("Antrol manual task history refresh: " + ex);
+                        ScriptManager.RegisterStartupScript(this, GetType(), "taskHistory",
+                            "alert(" + JsonConvert.SerializeObject("Task sudah terkonfirmasi, tetapi riwayat belum dapat dimuat. Silakan klik Filter kembali.") + ");", true);
+                    }
+                    return;
                 }
                 ScriptManager.RegisterStartupScript(this, GetType(), "scheduleTask",
                     "alert(" + JsonConvert.SerializeObject(message) + ");", true);
@@ -579,7 +621,8 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.Antrol
             log.Save();
 
             if (responseAntrol.Metadata.IsValid) btnFilter3_Click(null, null);
-            else ScriptManager.RegisterStartupScript(this, GetType(), "update", $"alert('code : {responseAntrol.Metadata.Code}', message : {responseAntrol.Metadata.Message});", true);
+            else ScriptManager.RegisterStartupScript(this, GetType(), "update",
+                "alert(" + JsonConvert.SerializeObject("Code: " + responseAntrol.Metadata.Code + " — " + responseAntrol.Metadata.Message) + ");", true);
         }
 
         protected void btnFilterOutstanding_Click(object sender, EventArgs e)

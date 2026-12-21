@@ -27,6 +27,16 @@ public static class AntrolTaskQueueService
         }
     }
 
+    // Estimated admission times when separate arrival/service timestamps are unavailable.
+    // Keep the legacy two-minute spacing when it fits, bounded by registration completion.
+    public static long[] EstimateAdmissionTimes(DateTimeOffset started, DateTimeOffset finished)
+    {
+        long end = finished.ToUnixTimeMilliseconds() / 1000 * 1000;
+        long first = Math.Min(started.ToUnixTimeMilliseconds() / 1000 * 1000, end - 2000);
+        long second = Math.Min(first + 120000, end - 1000);
+        return new[] { first, second, end };
+    }
+
     public static void EnqueueAdmission(string booking, int task, long eventMs)
     {
         if (string.IsNullOrWhiteSpace(booking) || booking.Trim().Length > 50
@@ -172,7 +182,7 @@ public static class AntrolTaskQueueService
     {
         using (var cmd = Command(db, @"SELECT COUNT(*) FROM dbo.BpjsAntrolTaskQueue
             WHERE Booking=@b AND TaskId BETWEEN 1 AND 7
-            AND ((TaskId<@t AND EventMs>@time) OR (TaskId>@t AND EventMs<@time))", booking, task))
+            AND ((TaskId<@t AND EventMs/1000>=@time/1000) OR (TaskId>@t AND EventMs/1000<=@time/1000))", booking, task))
         {
             cmd.Parameters.Add("@time", System.Data.SqlDbType.BigInt).Value = time;
             return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
@@ -236,6 +246,8 @@ public static class AntrolTaskQueueService
                 Finish(db, booking, task, "Review", "Urutan waktu admisi tidak sesuai dengan waktu task lain di queue. Periksa waktu kejadian asli.");
             else if (task == 2 && !ids.Contains(1) && HasQueuedTaskOne(db, booking))
                 Finish(db, booking, task, attempts >= 5 ? "Review" : "Pending", "Menunggu task 1 terlihat di riwayat BPJS");
+            else if (task == 2 && !ids.Contains(1))
+                Finish(db, booking, task, "Review", "Task 1 kedatangan belum tercatat di queue atau riwayat BPJS. Periksa waktu kedatangan asli.");
             else if (task >= 4 && !ids.Contains(task - 1))
                 Finish(db, booking, task, attempts >= 5 ? "Review" : "Pending", "Menunggu task " + (task - 1));
             else if (task == 3 && ids.Contains(1) && !ids.Contains(2))
