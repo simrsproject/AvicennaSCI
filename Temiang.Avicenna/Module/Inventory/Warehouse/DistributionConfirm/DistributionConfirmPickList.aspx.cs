@@ -185,7 +185,43 @@ namespace Temiang.Avicenna.Module.Inventory.Warehouse
 
         public override bool OnButtonOkClicked()
         {
+            var dtb = ViewState["DistributionConfirmDetail" + Request.UserHostName] as DataTable;
+            if (dtb == null || dtb.Rows.Count == 0)
+            {
+                ShowMessage("Please select a distribution and its items.");
+                return false;
+            }
+
+            var referenceNo = dtb.Rows[0]["TransactionNo"].ToString();
+            var query = new ItemTransactionQuery();
+            query.Where(query.TransactionCode == BusinessObject.Reference.TransactionCode.DistributionConfirm,
+                query.ReferenceNo == referenceNo,
+                query.Or(query.IsVoid == false, query.IsVoid.IsNull()));
+            query.es.Top = 1;
+            var entity = new ItemTransaction();
+            if (entity.Load(query))
+            {
+                ShowMessage(string.Format("Distribution {0} is already used by Distribution Confirm {1}. Please check the existing transaction.",
+                    referenceNo, entity.TransactionNo));
+                return false;
+            }
+
             UpdateDataSourceDetail();
+            var hasSelectedItem = false;
+            foreach (DataRow row in dtb.Rows)
+            {
+                if (Convert.ToDecimal(row["QtyInput"]) > 0)
+                {
+                    hasSelectedItem = true;
+                    break;
+                }
+            }
+            if (!hasSelectedItem)
+            {
+                ShowMessage("Please enter a confirmation quantity greater than zero for at least one item.");
+                return false;
+            }
+
             Session["DistributionConfirmItemSelected" + Request.UserHostName] = ViewState["DistributionConfirmDetail" + Request.UserHostName];
             return true;
         }

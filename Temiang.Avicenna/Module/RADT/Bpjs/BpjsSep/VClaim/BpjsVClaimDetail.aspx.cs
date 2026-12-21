@@ -2973,6 +2973,8 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs.VClaim
         private void SendAntrolOutpatientSepTasks(BpjsSEP entity, string registrationNo)
         {
             if (!Helper.IsBpjsAntrolIntegration) return;
+            // Admission events belong to arrival/registration, not SEP creation.
+            if (Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled) return;
             if (entity == null) return;
             if (string.IsNullOrEmpty(entity.NoTransaksi) || entity.JenisPelayanan != "2") return;
 

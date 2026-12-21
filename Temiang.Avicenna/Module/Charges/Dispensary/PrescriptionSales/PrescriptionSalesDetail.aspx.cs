@@ -1,4 +1,5 @@
-﻿using System;
+using Temiang.Avicenna.Bridging;
+using System;
 using System.Linq;
 using System.Text;
 using System.Web.UI;
@@ -164,6 +165,7 @@ namespace Temiang.Avicenna.Module.Charges
                 hdnPageId.Value = PageID;
                 TransPrescriptionItems = null;
 
+                //apol
                 if (Helper.IsApotekOnlineIntegration)
                 {
                     pnlApol.Visible = true;
@@ -771,8 +773,11 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                 //pasien pribadi tentunya gk pake BPJS
                 //modified by wiliam 2026-05-15
 
+                cboGuarantorID.SelectedValue = registration.GuarantorID;
+                txtGuarantorCardNo.Text = patient.GuarantorCardNo;
+                txtBpjsSepNo.Text = registration.BpjsSepNo;
 
-                if(!string.IsNullOrEmpty(txtBpjsSepNo.Text))
+                if (!string.IsNullOrEmpty(txtBpjsSepNo.Text))
                 {
                     var sepapol = new BpjsSEP();
                     if (sepapol.LoadByPrimaryKey(txtBpjsSepNo.Text))
@@ -796,14 +801,17 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                     if (apol.Query.Load())
                     {
                         txtRefAsalSJP.Text = apol.REFASALSJP;
-                        cboPoliApol.SelectedValue = apol.POLIRSP;
+                        //cboPoliApol.SelectedValue = apol.POLIRSP;
                         cboJnsRsp.SelectedValue = apol.KDJNSOBAT.ToString();
                         txtNoResep.Text = apol.NORESEP;
-                        cboDokterApol.SelectedValue = apol.KDDOKTER;
+                        //cboDokterApol.SelectedValue = apol.KDDOKTER;
                         cboIterasi.SelectedValue = apol.ITERASI.ToString();
                         txtTglSjp.SelectedDate = apol.TGLSJP;
                         txtTglPlynRsp.SelectedDate = apol.TGLPELRSP;
                         txtTglRsp.SelectedDate = apol.TGLRSP;
+
+                        PopulatePoliApol(apol.POLIRSP);
+                        PopulateDokterApol(apol.KDDOKTER);
 
                         // kalau ada tgl-nya, isi juga
                         //if (apol.TGLSJP != null)
@@ -2213,6 +2221,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
             try
             {
                 ApprovPrescription(entity, args);
+                if (args.IsCancel) return;
 
                 // Tambah MedicationReceive (UDD) untuk resep rawat inap & Emergency untuk tipe selain Home Prescription
                 // Tipe Home Prescription prosesnya sudah langsung pada saat Save
@@ -2269,7 +2278,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                             }
                             if (ToInt(tpi.TakenQty) <= 0) continue; // skip qty 0
 
-                            // cek sudah sukses sebelumnya
+                            // cek udah ada
                             var detChk = new BpjsApolDetail();
                             detChk.Query.Where(detChk.Query.PrescriptionNo == hdr.PrescriptionNo, detChk.Query.SequenceNo == tpi.SequenceNo);
                             if (detChk.Query.Load() && (detChk.METADATACODE ?? "") == "200") continue;
@@ -2298,13 +2307,13 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                 d0.LastUpdateByUserID = AppSession.UserLogin.UserID;
                                 d0.Save();
 
-                                // catet ke alert juga
+                                // alert
                                 apolErrors.Add($"Seq {tpi.SequenceNo}: mapping belum ada");
                                 continue;
                             }
 
                             // consume (opsional)
-                            int signa2 = 0;
+                            decimal signa2 = 0;
                             var cm = new ConsumeMethod();
                             cm.Query.Where(cm.Query.SRConsumeMethod == tpi.SRConsumeMethod);
                             if (cm.Query.Load()) signa2 = cm.IterationQty ?? 0;
@@ -2317,22 +2326,21 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                             {
                                 var seq = Convert.ToString(tpi.SequenceNo) ?? "";
                                 var lastDigit = seq.Reverse().FirstOrDefault(char.IsDigit);
-                                jnsrobt = (lastDigit != default(char)) ? ("R.0" + lastDigit) : "R.01"; // fallback aman
+                                jnsrobt = (lastDigit != default(char)) ? ("R.0" + lastDigit) : "R.01"; // fallback
                             }
                             else
                             {
                                 jnsrobt = "N";
                             }
 
-                            // siapkan field
+                            // field
                             var kdobt = map.BridgingID; var nmobat = map.BridgingName;
                             var signa1 = ToInt(tpi.ConsumeQty);
-                            var permintaan = ToInt(tpi.PrescriptionQty); // racikan
-                            var jmlobt = ToInt(tpi.TakenQty);
+                            decimal permintaan = Convert.ToDecimal(tpi.PrescriptionQty); // racikan
+                            var jmlobt = Convert.ToDecimal(tpi.TakenQty);
                             decimal jho = Convert.ToDecimal(tpi.DaysOfUsage ?? 0);
                             var catatan = Convert.ToString(tpi.Notes);
 
-                            //pakai bila field ini udah di save di detail apol
                             var bpjsApolDet = new BpjsApolDetail();
                             bpjsApolDet.Query.Where(bpjsApolDet.Query.PrescriptionNo == hdr.PrescriptionNo,
                             bpjsApolDet.Query.SequenceNo == tpi.SequenceNo);
@@ -2340,9 +2348,9 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                             {
                                 kdobt = Convert.ToString(bpjsApolDet.KDOBT);
                                 signa1 = ToInt(bpjsApolDet.SIGNA1OBT);
-                                signa2 = ToInt(bpjsApolDet.SIGNA2OBT);
-                                permintaan = ToInt(bpjsApolDet.PERMINTAAN);
-                                jmlobt = ToInt(bpjsApolDet.JMLOBT);
+                                signa2 = Convert.ToDecimal(bpjsApolDet.SIGNA2OBT);
+                                permintaan = Convert.ToDecimal(bpjsApolDet.PERMINTAAN);
+                                jmlobt = Convert.ToDecimal(bpjsApolDet.JMLOBT);
                                 jho = bpjsApolDet.JHO ?? 0;
                                 catatan = Convert.ToString(bpjsApolDet.CATKHSOBT);
                             }
@@ -2444,10 +2452,8 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                             det.LastUpdateByUserID = AppSession.UserLogin.UserID;
                             det.Save();
 
-                            // kalau gagal / bukan 200, simpan untuk di-alert
                             if (!string.Equals(metaCode, "200", StringComparison.OrdinalIgnoreCase))
                             {
-                                // biar singkat: Seq xx - KdObat - Pesan
                                 var shortMsg = string.IsNullOrWhiteSpace(metaMsg) ? "Tidak diketahui" : metaMsg;
                                 apolErrors.Add($"Seq {tpi.SequenceNo} ({kdobt}): {shortMsg}");
                             }
@@ -2458,10 +2464,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                         this.LogError(ex);
                         ShowInformationHeader($"APOL: {ex.Message}");
                     }
-
                 END_APOL:;
-
-                    // --- tampilkan alert kalo ada yang gagal ---
                     if (apolErrors.Count > 0)
                     {
                         var toShow = string.Join("\\n", apolErrors.Take(6));
@@ -2635,6 +2638,24 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
 
             using (var trans = new esTransactionScope())
             {
+                if (!prc.LockForApproval(txtPrescriptionNo.Text))
+                {
+                    args.MessageText = AppConstant.Message.RecordNotExist;
+                    args.IsCancel = true;
+                    return;
+                }
+                if (!(prc.IsApproval ?? false))
+                {
+                    args.MessageText = AppConstant.Message.RecordHasNotApproved;
+                    args.IsCancel = true;
+                    return;
+                }
+                if (prc.IsVoid ?? false)
+                {
+                    args.MessageText = AppConstant.Message.RecordHasVoided;
+                    args.IsCancel = true;
+                    return;
+                }
                 if (AppSession.Parameter.IsPrescriptionUnApprovalCreateNewNumber)
                 {
                     //header
@@ -3030,7 +3051,6 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                         int ToInt(object o) { int v; return int.TryParse(Convert.ToString(o), out v) ? v : 0; }
                                         if ((d.IsVoid ?? false) || ToInt(d.TakenQty) == 0) continue;
 
-                                        // coba pakai detail lama (untuk copy KDOBT/NMOBAT/JNSR), fallback ke mapping
                                         string kdobt = null, nmobat = null, jnsrobt = null;
                                         decimal signa1 = 0, signa2 = 0, permintaan = 0, jmlobt = 0, jho = 0;
                                         string catatan = Convert.ToString(d.Notes);
@@ -3040,7 +3060,6 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                         var hasOldDet = oldDet.Query.Load();
                                         if (hasOldDet)
                                         {
-                                            // 🔥 DELETE DULU JIKA PERNAH 200
                                             if (string.Equals(oldDet.METADATACODE, "200", StringComparison.OrdinalIgnoreCase)
                                                 && !string.IsNullOrWhiteSpace(nosjp)
                                                 && !string.IsNullOrWhiteSpace(noresep)
@@ -3109,12 +3128,11 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                         nd.KDOBT = kdobt;
                                         nd.NMOBAT = nmobat;
                                         nd.SIGNA1OBT = (int?)signa1;
-                                        nd.SIGNA2OBT = (int?)signa2;
-                                        nd.JMLOBT = (int?)jmlobt;
+                                        nd.SIGNA2OBT = (decimal?)signa2;
+                                        nd.JMLOBT = (decimal?)jmlobt;
                                         nd.JHO = jho;
                                         nd.CATKHSOBT = catatan;
 
-                                        // 🔥 BUKAN PENDING LAGI
                                         nd.METADATACODE = "ORDER";
                                         nd.METADATAMESSAGE = "Reseed after Unapprove (siap kirim ulang)";
                                         nd.LastUpdateDateTime = DateTime.Now;
@@ -3362,38 +3380,61 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
 
         private void ApprovPrescription(TransPrescription entity, ValidateArgs args)
         {
-            var reg = new Registration();
-            reg.LoadByPrimaryKey(entity.RegistrationNo);
-
-            //if (reg.IsHoldTransactionEntry ?? false)
-            //{
-            //    args.MessageText = "Transaction is locked.";
-            //    args.IsCancel = true;
-            //    return;
-            //}
-
-            var unit = new ServiceUnit();
-            unit.LoadByPrimaryKey(entity.ServiceUnitID);
-            if (string.IsNullOrEmpty(entity.LocationID))
-                entity.LocationID = unit.GetMainLocationId(entity.ServiceUnitID);
-
-            // generate queue no
-            if (!string.IsNullOrEmpty(entity.SRKioskQueueType))
-            {
-                var que = Temiang.Avicenna.WebService.KioskQueue.QueueAdd((new DateTime()).NowAtSqlServer(), entity.SRKioskQueueType, AppSession.UserLogin.UserID, unit.IsShowOnKiosk ?? true, AppSession.Parameter.IsAutoKioskQueueStatusSkippedForPrescription);
-                entity.KioskQueueNo = que.KioskQueueNo;
-                txtQueueNo.Text = entity.KioskQueueNo;
-            }
-
-            // urutan save :
-            // 1. item movement
-            // 2. item balance
-            // nb : pastikan proses ini selesai lalu lanjut ke insert transaksi
-
+            Registration reg;
+            ServiceUnit unit;
             var sukses12 = false;
+            var isHasQty23Days = false;
 
             using (var trans = new esTransactionScope())
             {
+                // Serialize approvals of this prescription and re-read its current status.
+                if (!entity.LockForApproval(txtPrescriptionNo.Text))
+                {
+                    args.MessageText = AppConstant.Message.RecordNotExist;
+                    args.IsCancel = true;
+                    return;
+                }
+                if (entity.IsApproval ?? false)
+                {
+                    args.MessageText = AppConstant.Message.RecordHasApproved;
+                    args.IsCancel = true;
+                    return;
+                }
+                if (entity.IsVoid ?? false)
+                {
+                    args.MessageText = AppConstant.Message.RecordHasVoided;
+                    args.IsCancel = true;
+                    return;
+                }
+                if (entity.HasOutstandingStockMovement())
+                {
+                    args.MessageText = "Stock movement already exists for this prescription. Approval stopped to prevent duplicate stock deduction. Please contact IT.";
+                    args.IsCancel = true;
+                    return;
+                }
+                reg = new Registration();
+                reg.LoadByPrimaryKey(entity.RegistrationNo);
+
+                //if (reg.IsHoldTransactionEntry ?? false)
+                //{
+                //    args.MessageText = "Transaction is locked.";
+                //    args.IsCancel = true;
+                //    return;
+                //}
+
+                unit = new ServiceUnit();
+                unit.LoadByPrimaryKey(entity.ServiceUnitID);
+                if (string.IsNullOrEmpty(entity.LocationID))
+                    entity.LocationID = unit.GetMainLocationId(entity.ServiceUnitID);
+
+                // generate queue no
+                if (!string.IsNullOrEmpty(entity.SRKioskQueueType))
+                {
+                    var que = Temiang.Avicenna.WebService.KioskQueue.QueueAdd((new DateTime()).NowAtSqlServer(), entity.SRKioskQueueType, AppSession.UserLogin.UserID, unit.IsShowOnKiosk ?? true, AppSession.Parameter.IsAutoKioskQueueStatusSkippedForPrescription);
+                    entity.KioskQueueNo = que.KioskQueueNo;
+                    txtQueueNo.Text = entity.KioskQueueNo;
+                }
+
                 var chargesBalances = new ItemBalanceCollection();
                 var chargesDetailBalances = new ItemBalanceDetailCollection();
                 var chargesDetailBalanceEds = new ItemBalanceDetailEdCollection();
@@ -3437,265 +3478,292 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                 if (chargesDetailBalanceEds != null) chargesDetailBalanceEds.Save();
                 if (chargesMovements != null) chargesMovements.Save();
 
-                trans.Complete();
+                CostCalculations = null;
 
+                var loc = new Location();
+                if (loc.LoadByPrimaryKey(entity.LocationID) && loc.IsHoldForTransaction == true)
+                {
+                    args.MessageText = "Location: " + loc.LocationName + " in Hold For Transaction status. Transaction is not allowed.";
+                    args.IsCancel = true;
+                    return;
+                }
+
+                var grrID = reg.GuarantorID;
+                if (grrID == AppSession.Parameter.SelfGuarantor)
+                {
+                    var pat = new Patient();
+                    pat.LoadByPrimaryKey(reg.PatientID);
+                    if (!string.IsNullOrEmpty(pat.MemberID)) grrID = pat.MemberID;
+                }
+
+                collTransPrescriptionItems = new TransPrescriptionItemCollection();
+                collTransPrescriptionItems.Query.Where(collTransPrescriptionItems.Query.PrescriptionNo == entity.PrescriptionNo);
+                collTransPrescriptionItems.LoadAll();
+
+                var ItemID = collTransPrescriptionItems.Where(t => !(t.IsVoid ?? false)).Select(t => new { ItemID = string.IsNullOrEmpty(t.ItemInterventionID) ? t.ItemID : t.ItemInterventionID });
+                var tblCovered = Helper.GetCoveredItems(reg.RegistrationNo, grrID, ItemID.Select(t => t.ItemID).ToArray(), txtPrescriptionDate.SelectedDate.Value, true);
+
+                var rtype = "NR";
+
+                foreach (var detail in collTransPrescriptionItems.Where(t => !(t.IsVoid ?? false)))
+                {
+                    if (isHasQty23Days == false && (detail.Qty23Days ?? 0) > 0)
+                        isHasQty23Days = true;
+
+                    if (detail.IsCompound == true) rtype = "R";
+
+                    //Pembulatan qty
+                    decimal resultQty = detail.ResultQty ?? 0;
+
+                    var rowCovered = tblCovered.AsEnumerable().SingleOrDefault(t => t.Field<string>("ItemID") == (string.IsNullOrEmpty(detail.ItemInterventionID) ? detail.ItemID : detail.ItemInterventionID) &&
+                                                                                    t.Field<bool>("IsInclude"));
+
+                    detail.IsApprove = true;
+                    detail.IsBillProceed = true;
+
+                    // lolos validasi untuk fornas, default value
+                    //detail.IsCasemixApproved = true;
+                    //detail.CasemixApprovedByUserID = AppSession.UserLogin.UserID;
+                    //detail.CasemixApprovedDateTime = (new DateTime()).NowAtSqlServer();
+
+                    decimal rPrice = 0;
+                    if (resultQty != 0)
+                    {
+                        rPrice = ((detail.EmbalaceAmount ?? 0) + (detail.SweetenerAmount ?? 0) + (detail.RecipeAmount ?? 0));
+                    }
+                    bool IsIncR = false;
+
+                    if (rowCovered != null)
+                    {
+                        if (rowCovered["SRGuarantorRuleType"].ToString().Equals(AppSession.Parameter.GuarantorRuleTypeDiscount))
+                        {
+                            // sementara berlaku cuma untuk rule diskon, pusing gw lihat coding gaya bar-bar kyk gini
+                            // --> lu aja pusing apa lg gw...
+                            IsIncR = (AppSession.Parameter.IsPrescriptionDiscountIncludeR);
+                            if ((bool)rowCovered["IsValueInPercent"])
+                            {
+                                decimal _lineAmt = Convert.ToDecimal((resultQty * detail.Price) + (IsIncR ? rPrice : 0));
+                                if (AppSession.Parameter.IsPrescriptionDiscountAfterRounding)
+                                    _lineAmt = Helper.Rounding(_lineAmt, AppEnum.RoundingType.Prescription);
+
+                                detail.DiscountAmount = Convert.ToDecimal(_lineAmt) * ((decimal)rowCovered["AmountValue"] / 100);
+                                detail.AutoProcessCalculation = 0 - (((IsIncR ? detail.Price + (rPrice / (resultQty == 0 ? 1 : resultQty)) : detail.Price)) * ((decimal)rowCovered["AmountValue"] / 100));
+                            }
+                            else
+                            {
+                                detail.DiscountAmount = resultQty * (decimal)rowCovered["AmountValue"];
+                                detail.AutoProcessCalculation = 0 - (decimal)rowCovered["AmountValue"];
+                            }
+
+                            if (detail.DiscountAmount > detail.LineAmount)
+                                detail.DiscountAmount = detail.LineAmount;
+                        }
+                        else if (rowCovered["SRGuarantorRuleType"].ToString().Equals(AppSession.Parameter.GuarantorRuleTypeMargin))
+                        {
+                            if (detail.AutoProcessCalculation != 0)
+                            {
+                                detail.Price -= detail.AutoProcessCalculation;
+                                detail.AutoProcessCalculation = 0;
+                            }
+
+                            if ((bool)rowCovered["IsValueInPercent"])
+                            {
+                                detail.AutoProcessCalculation = ((decimal)rowCovered["AmountValue"] / 100) * detail.Price;
+                                detail.Price += ((decimal)rowCovered["AmountValue"] / 100) * detail.Price;
+                            }
+                            else
+                            {
+                                detail.Price += (decimal)rowCovered["AmountValue"];
+                                detail.AutoProcessCalculation = (decimal)rowCovered["AmountValue"];
+                            }
+                        }
+                    }
+
+                    detail.LineAmount = (resultQty * detail.Price) + rPrice;
+
+                    if (AppSession.Parameter.IsPrescriptionDiscountAfterRounding)
+                        detail.LineAmount = Helper.Rounding((detail.LineAmount ?? 0), AppEnum.RoundingType.Prescription) - detail.DiscountAmount;
+                    else
+                        detail.LineAmount = Helper.Rounding((detail.LineAmount ?? 0) - (detail.DiscountAmount ?? 0), AppEnum.RoundingType.Prescription);
+
+                    detail.LastUpdateByUserID = AppSession.UserLogin.UserID;
+                    detail.LastUpdateDateTime = (new DateTime()).NowAtSqlServer();
+
+                    //post
+                    decimal recipeAmount = 0;
+                    recipeAmount = (detail.EmbalaceAmount ?? 0) + (detail.SweetenerAmount ?? 0) + (detail.RecipeAmount ?? 0);
+                    var calc = new Helper.CostCalculation(grrID, reg.IsGlobalPlafond ?? false,
+                               string.IsNullOrEmpty(detail.ItemInterventionID) ? detail.ItemID : detail.ItemInterventionID, Math.Abs(detail.LineAmount ?? 0),
+                               tblCovered, Math.Abs(resultQty), detail.Price ?? 0, recipeAmount, detail.DiscountAmount ?? 0);
+
+                    //cost calculations
+                    // sering terjadi duplicate primary key
+                    CostCalculation cost = new CostCalculation();
+                    cost.Query.Where(
+                        cost.Query.RegistrationNo.Equal(entity.RegistrationNo),
+                        cost.Query.TransactionNo.Equal(detail.PrescriptionNo),
+                        cost.Query.SequenceNo.Equal(detail.SequenceNo));
+                    if (cost.Load(cost.Query))
+                    {
+
+                    }
+                    else
+                    {
+                        cost = CostCalculations.AddNew();
+                    }
+
+                    cost.RegistrationNo = entity.RegistrationNo;
+                    cost.TransactionNo = detail.PrescriptionNo;
+                    cost.SequenceNo = detail.SequenceNo;
+                    cost.ItemID = string.IsNullOrEmpty(detail.ItemInterventionID) ? detail.ItemID : detail.ItemInterventionID;
+                    cost.PatientAmount = calc.PatientAmount;
+                    cost.GuarantorAmount = calc.GuarantorAmount;
+                    if (reg.SRBussinesMethod == AppSession.Parameter.BusinessMethodFlavon)
+                    {
+                        cost.GuarantorAmount = calc.GuarantorAmount + calc.PatientAmount;
+                        cost.PatientAmount = 0;
+                    }
+                    cost.DiscountAmount = detail.DiscountAmount;
+                    cost.ParamedicAmount = 0;
+                    cost.LastUpdateDateTime = (new DateTime()).NowAtSqlServer();
+                    cost.LastUpdateByUserID = AppSession.UserLogin.UserID;
+                }
+
+                foreach (var item in collTransPrescriptionItems.Where(i => !(i.IsPendingDelivery ?? false)))
+                {
+                    item.IsApprove = true;
+                    item.IsBillProceed = true;
+                }
+
+                entity.IsApproval = true;
+                entity.ApprovalDateTime = (new DateTime()).NowAtSqlServer();
+                entity.ApprovedByUserID = AppSession.UserLogin.UserID;
+                entity.IsBillProceed = true;
+
+                if (entity.ServiceUnitID == AppSession.Parameter.ServiceUnitPharmacyIdOpr && !string.IsNullOrEmpty(entity.SRFloor))
+                {
+                    if (!(entity.IsPrescriptionReturn ?? false))
+                    {
+                        var shiftId = Registration.GetShiftID();
+                        var floorsn = new TransPrescriptionFloorSeqNo();
+                        if (!floorsn.LoadByPrimaryKey((new DateTime()).NowAtSqlServer().Date, entity.SRFloor, entity.ServiceUnitID, shiftId, rtype))
+                        {
+                            floorsn.AddNew();
+                            floorsn.PrescriptionDate = (new DateTime()).NowAtSqlServer().Date;
+                            floorsn.SRFloor = entity.SRFloor;
+                            floorsn.ServiceUnitID = entity.ServiceUnitID;
+                            floorsn.ShiftID = shiftId;
+                            floorsn.Rtype = rtype;
+                            floorsn.SeqNo = 1;
+                        }
+                        else floorsn.SeqNo += 1;
+
+                        floorsn.LastUpdateByUserID = AppSession.UserLogin.UserID;
+                        floorsn.LastUpdateDateTime = (new DateTime()).NowAtSqlServer();
+                        floorsn.Save();
+
+                        entity.FloorSeqNo = floorsn.SeqNo;
+                        entity.Rtype = floorsn.Rtype;
+                    }
+                }
+                if (AppSession.Parameter.IsAutoPrintEtiquette)
+                    entity.IsProceedByPharmacist = true;
+
+                entity.Save();
+                collTransPrescriptionItems.Save();
+                CostCalculations.Save();
+
+                /* Automatic Journal Testing Start */
+                if (AppParameter.GetParameterValue(AppParameter.ParameterItem.acc_IsJournalCashBased) == "No")
+                {
+                    if (AppParameter.IsYes(AppParameter.ParameterItem.acc_IsJournalAccualNoTemporary))
+                    {
+                        JournalTransactions.AddNewPatientIncomeAccrual(BusinessObject.JournalType.Income, entity.PrescriptionNo, AppSession.UserLogin.UserID, 0);
+                    }
+                    else
+                    {
+                        var type = AppParameter.GetParameterValue(AppParameter.ParameterItem.RegistrationTypeForAccrualJournal).Split(',');
+                        if (type.Contains(reg.SRRegistrationType))
+                        {
+                            var isClosingPeriod = PostingStatus.IsPeriodeClosed(entity.PrescriptionDate.Value.Date);
+                            if (isClosingPeriod)
+                            {
+                                args.MessageText = "Financial statements for period: " +
+                                                   string.Format("{0:MMMM-yyyy}", entity.PrescriptionDate.Value.Date) +
+                                                   " have been closed. Please contact the authorities.";
+                                args.IsCancel = true;
+                                return;
+                            }
+
+                            int? journalId = JournalTransactions.AddNewPrescriptionJournalTemporaryNetto(entity, reg, unit, CostCalculations, "RS", AppSession.UserLogin.UserID, 0);
+                        }
+                    }
+                }
+                if (Helper.IsBpjsAntrolIntegration
+                    && AntrolTaskQueueProcessor.PharmacyQueueEnabled
+                    && !string.IsNullOrWhiteSpace(reg.AppointmentNo)
+                    && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
+                {
+                    AntrolTaskQueueProcessor.EnqueuePharmacy(
+                        reg.AppointmentNo, 6, DateTimeOffset.Now.ToUnixTimeMilliseconds());
+                }
+                /* Automatic Journal Testing End */
+                //Commit if success, Rollback if failed
+                trans.Complete();
                 sukses12 = true;
             }
 
-            var isHasQty23Days = false;
             if (sukses12)
             {
-                using (var trans = new esTransactionScope())
+                if (Helper.IsBpjsAntrolIntegration)
                 {
-                    CostCalculations = null;
-
-                    var loc = new Location();
-                    if (loc.LoadByPrimaryKey(entity.LocationID) && loc.IsHoldForTransaction == true)
+                    try
                     {
-                        args.MessageText = "Location: " + loc.LocationName + " in Hold For Transaction status. Transaction is not allowed.";
-                        args.IsCancel = true;
-                        return;
-                    }
-
-                    var grrID = reg.GuarantorID;
-                    if (grrID == AppSession.Parameter.SelfGuarantor)
-                    {
-                        var pat = new Patient();
-                        pat.LoadByPrimaryKey(reg.PatientID);
-                        if (!string.IsNullOrEmpty(pat.MemberID)) grrID = pat.MemberID;
-                    }
-
-                    var collTransPrescriptionItems = new TransPrescriptionItemCollection();
-                    collTransPrescriptionItems.Query.Where(collTransPrescriptionItems.Query.PrescriptionNo == entity.PrescriptionNo);
-                    collTransPrescriptionItems.LoadAll();
-
-                    var ItemID = collTransPrescriptionItems.Where(t => !(t.IsVoid ?? false)).Select(t => new { ItemID = string.IsNullOrEmpty(t.ItemInterventionID) ? t.ItemID : t.ItemInterventionID });
-                    var tblCovered = Helper.GetCoveredItems(reg.RegistrationNo, grrID, ItemID.Select(t => t.ItemID).ToArray(), txtPrescriptionDate.SelectedDate.Value, true);
-
-                    var rtype = "NR";
-
-                    foreach (var detail in collTransPrescriptionItems.Where(t => !(t.IsVoid ?? false)))
-                    {
-                        if (isHasQty23Days == false && (detail.Qty23Days ?? 0) > 0)
-                            isHasQty23Days = true;
-
-                        if (detail.IsCompound == true) rtype = "R";
-
-                        //Pembulatan qty
-                        decimal resultQty = detail.ResultQty ?? 0;
-
-                        var rowCovered = tblCovered.AsEnumerable().SingleOrDefault(t => t.Field<string>("ItemID") == (string.IsNullOrEmpty(detail.ItemInterventionID) ? detail.ItemID : detail.ItemInterventionID) &&
-                                                                                        t.Field<bool>("IsInclude"));
-
-                        detail.IsApprove = true;
-                        detail.IsBillProceed = true;
-
-                        // lolos validasi untuk fornas, default value
-                        //detail.IsCasemixApproved = true;
-                        //detail.CasemixApprovedByUserID = AppSession.UserLogin.UserID;
-                        //detail.CasemixApprovedDateTime = (new DateTime()).NowAtSqlServer();
-
-                        decimal rPrice = 0;
-                        if (resultQty != 0)
+                        if (!string.IsNullOrWhiteSpace(reg.AppointmentNo) && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
                         {
-                            rPrice = ((detail.EmbalaceAmount ?? 0) + (detail.SweetenerAmount ?? 0) + (detail.RecipeAmount ?? 0));
-                        }
-                        bool IsIncR = false;
-
-                        if (rowCovered != null)
-                        {
-                            if (rowCovered["SRGuarantorRuleType"].ToString().Equals(AppSession.Parameter.GuarantorRuleTypeDiscount))
+                            if (!AntrolTaskQueueProcessor.PharmacyQueueEnabled)
                             {
-                                // sementara berlaku cuma untuk rule diskon, pusing gw lihat coding gaya bar-bar kyk gini
-                                // --> lu aja pusing apa lg gw... 
-                                IsIncR = (AppSession.Parameter.IsPrescriptionDiscountIncludeR);
-                                if ((bool)rowCovered["IsValueInPercent"])
+                                var log = new WebServiceAPILog();
+                                log.DateRequest = DateTime.Now;
+                                log.IPAddress = string.Empty;
+                                log.UrlAddress = "PrescriptionSalesDetail";
+                                log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                 {
-                                    decimal _lineAmt = Convert.ToDecimal((resultQty * detail.Price) + (IsIncR ? rPrice : 0));
-                                    if (AppSession.Parameter.IsPrescriptionDiscountAfterRounding)
-                                        _lineAmt = Helper.Rounding(_lineAmt, AppEnum.RoundingType.Prescription);
+                                    Kodebooking = reg.AppointmentNo,
+                                    Taskid = 5,
+                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
+                                });
 
-                                    detail.DiscountAmount = Convert.ToDecimal(_lineAmt) * ((decimal)rowCovered["AmountValue"] / 100);
-                                    detail.AutoProcessCalculation = 0 - (((IsIncR ? detail.Price + (rPrice / (resultQty == 0 ? 1 : resultQty)) : detail.Price)) * ((decimal)rowCovered["AmountValue"] / 100));
-                                }
-                                else
+                                var svc = new Common.BPJS.Antrian.Service();
+                                var response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                 {
-                                    detail.DiscountAmount = resultQty * (decimal)rowCovered["AmountValue"];
-                                    detail.AutoProcessCalculation = 0 - (decimal)rowCovered["AmountValue"];
-                                }
+                                    Kodebooking = reg.AppointmentNo,
+                                    Taskid = 5,
+                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
+                                });
 
-                                if (detail.DiscountAmount > detail.LineAmount)
-                                    detail.DiscountAmount = detail.LineAmount;
-                            }
-                            else if (rowCovered["SRGuarantorRuleType"].ToString().Equals(AppSession.Parameter.GuarantorRuleTypeMargin))
-                            {
-                                if (detail.AutoProcessCalculation != 0)
+                                if (!response.Metadata.IsAntrolValid)
                                 {
-                                    detail.Price -= detail.AutoProcessCalculation;
-                                    detail.AutoProcessCalculation = 0;
-                                }
-
-                                if ((bool)rowCovered["IsValueInPercent"])
-                                {
-                                    detail.AutoProcessCalculation = ((decimal)rowCovered["AmountValue"] / 100) * detail.Price;
-                                    detail.Price += ((decimal)rowCovered["AmountValue"] / 100) * detail.Price;
-                                }
-                                else
-                                {
-                                    detail.Price += (decimal)rowCovered["AmountValue"];
-                                    detail.AutoProcessCalculation = (decimal)rowCovered["AmountValue"];
-                                }
-                            }
-                        }
-
-                        detail.LineAmount = (resultQty * detail.Price) + rPrice;
-
-                        if (AppSession.Parameter.IsPrescriptionDiscountAfterRounding)
-                            detail.LineAmount = Helper.Rounding((detail.LineAmount ?? 0), AppEnum.RoundingType.Prescription) - detail.DiscountAmount;
-                        else
-                            detail.LineAmount = Helper.Rounding((detail.LineAmount ?? 0) - (detail.DiscountAmount ?? 0), AppEnum.RoundingType.Prescription);
-
-                        detail.LastUpdateByUserID = AppSession.UserLogin.UserID;
-                        detail.LastUpdateDateTime = (new DateTime()).NowAtSqlServer();
-
-                        //post
-                        decimal recipeAmount = 0;
-                        recipeAmount = (detail.EmbalaceAmount ?? 0) + (detail.SweetenerAmount ?? 0) + (detail.RecipeAmount ?? 0);
-                        var calc = new Helper.CostCalculation(grrID, reg.IsGlobalPlafond ?? false,
-                                   string.IsNullOrEmpty(detail.ItemInterventionID) ? detail.ItemID : detail.ItemInterventionID, Math.Abs(detail.LineAmount ?? 0),
-                                   tblCovered, Math.Abs(resultQty), detail.Price ?? 0, recipeAmount, detail.DiscountAmount ?? 0);
-
-                        //cost calculations
-                        // sering terjadi duplicate primary key
-                        CostCalculation cost = new CostCalculation();
-                        cost.Query.Where(
-                            cost.Query.RegistrationNo.Equal(entity.RegistrationNo),
-                            cost.Query.TransactionNo.Equal(detail.PrescriptionNo),
-                            cost.Query.SequenceNo.Equal(detail.SequenceNo));
-                        if (cost.Load(cost.Query))
-                        {
-
-                        }
-                        else
-                        {
-                            cost = CostCalculations.AddNew();
-                        }
-
-                        cost.RegistrationNo = entity.RegistrationNo;
-                        cost.TransactionNo = detail.PrescriptionNo;
-                        cost.SequenceNo = detail.SequenceNo;
-                        cost.ItemID = string.IsNullOrEmpty(detail.ItemInterventionID) ? detail.ItemID : detail.ItemInterventionID;
-                        cost.PatientAmount = calc.PatientAmount;
-                        cost.GuarantorAmount = calc.GuarantorAmount;
-                        if (reg.SRBussinesMethod == AppSession.Parameter.BusinessMethodFlavon)
-                        {
-                            cost.GuarantorAmount = calc.GuarantorAmount + calc.PatientAmount;
-                            cost.PatientAmount = 0;
-                        }
-                        cost.DiscountAmount = detail.DiscountAmount;
-                        cost.ParamedicAmount = 0;
-                        cost.LastUpdateDateTime = (new DateTime()).NowAtSqlServer();
-                        cost.LastUpdateByUserID = AppSession.UserLogin.UserID;
-                    }
-
-                    foreach (var item in collTransPrescriptionItems.Where(i => !(i.IsPendingDelivery ?? false)))
-                    {
-                        item.IsApprove = true;
-                        item.IsBillProceed = true;
-                    }
-
-                    entity.IsApproval = true;
-                    entity.ApprovalDateTime = (new DateTime()).NowAtSqlServer();
-                    entity.ApprovedByUserID = AppSession.UserLogin.UserID;
-                    entity.IsBillProceed = true;
-
-                    if (entity.ServiceUnitID == AppSession.Parameter.ServiceUnitPharmacyIdOpr && !string.IsNullOrEmpty(entity.SRFloor))
-                    {
-                        if (!(entity.IsPrescriptionReturn ?? false))
-                        {
-                            var shiftId = Registration.GetShiftID();
-                            var floorsn = new TransPrescriptionFloorSeqNo();
-                            if (!floorsn.LoadByPrimaryKey((new DateTime()).NowAtSqlServer().Date, entity.SRFloor, entity.ServiceUnitID, shiftId, rtype))
-                            {
-                                floorsn.AddNew();
-                                floorsn.PrescriptionDate = (new DateTime()).NowAtSqlServer().Date;
-                                floorsn.SRFloor = entity.SRFloor;
-                                floorsn.ServiceUnitID = entity.ServiceUnitID;
-                                floorsn.ShiftID = shiftId;
-                                floorsn.Rtype = rtype;
-                                floorsn.SeqNo = 1;
-                            }
-                            else floorsn.SeqNo += 1;
-
-                            floorsn.LastUpdateByUserID = AppSession.UserLogin.UserID;
-                            floorsn.LastUpdateDateTime = (new DateTime()).NowAtSqlServer();
-                            floorsn.Save();
-
-                            entity.FloorSeqNo = floorsn.SeqNo;
-                            entity.Rtype = floorsn.Rtype;
-                        }
-                    }
-                    if (AppSession.Parameter.IsAutoPrintEtiquette)
-                        entity.IsProceedByPharmacist = true;
-
-                    entity.Save();
-                    collTransPrescriptionItems.Save();
-                    CostCalculations.Save();
-
-                    /* Automatic Journal Testing Start */
-                    if (AppParameter.GetParameterValue(AppParameter.ParameterItem.acc_IsJournalCashBased) == "No")
-                    {
-                        if (AppParameter.IsYes(AppParameter.ParameterItem.acc_IsJournalAccualNoTemporary))
-                        {
-                            JournalTransactions.AddNewPatientIncomeAccrual(BusinessObject.JournalType.Income, entity.PrescriptionNo, AppSession.UserLogin.UserID, 0);
-                        }
-                        else
-                        {
-                            var type = AppParameter.GetParameterValue(AppParameter.ParameterItem.RegistrationTypeForAccrualJournal).Split(',');
-                            if (type.Contains(reg.SRRegistrationType))
-                            {
-                                var isClosingPeriod = PostingStatus.IsPeriodeClosed(entity.PrescriptionDate.Value.Date);
-                                if (isClosingPeriod)
-                                {
-                                    args.MessageText = "Financial statements for period: " +
-                                                       string.Format("{0:MMMM-yyyy}", entity.PrescriptionDate.Value.Date) +
-                                                       " have been closed. Please contact the authorities.";
-                                    args.IsCancel = true;
-                                    return;
-                                }
-
-                                int? journalId = JournalTransactions.AddNewPrescriptionJournalTemporaryNetto(entity, reg, unit, CostCalculations, "RS", AppSession.UserLogin.UserID, 0);
-                            }
-                        }
-                    }
-                    /* Automatic Journal Testing End */
-                    if (Helper.IsBpjsAntrolIntegration)
-                    {
-                        try
-                        {
-                            if (!string.IsNullOrWhiteSpace(reg.AppointmentNo) && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
-                            {
-                                {
-                                    var log = new WebServiceAPILog();
+                                    log = new WebServiceAPILog();
                                     log.DateRequest = DateTime.Now;
                                     log.IPAddress = string.Empty;
                                     log.UrlAddress = "PrescriptionSalesDetail";
                                     log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                     {
                                         Kodebooking = reg.AppointmentNo,
-                                        Taskid = 5,
-                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
+                                        Taskid = 4,
+                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-10).ToUnixTimeMilliseconds())
                                     });
 
-                                    var svc = new Common.BPJS.Antrian.Service();
-                                    var response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                                    svc = new Common.BPJS.Antrian.Service();
+                                    response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                     {
                                         Kodebooking = reg.AppointmentNo,
-                                        Taskid = 5,
-                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
+                                        Taskid = 4,
+                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-10).ToUnixTimeMilliseconds())
                                     });
 
-                                    if (!response.Metadata.IsAntrolValid)
+                                    if (response.Metadata.IsAntrolValid)
                                     {
                                         log = new WebServiceAPILog();
                                         log.DateRequest = DateTime.Now;
@@ -3704,109 +3772,85 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                         log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                         {
                                             Kodebooking = reg.AppointmentNo,
-                                            Taskid = 4,
-                                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-10).ToUnixTimeMilliseconds())
+                                            Taskid = 5,
+                                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
                                         });
 
                                         svc = new Common.BPJS.Antrian.Service();
                                         response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                         {
                                             Kodebooking = reg.AppointmentNo,
-                                            Taskid = 4,
-                                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-10).ToUnixTimeMilliseconds())
+                                            Taskid = 5,
+                                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
                                         });
-
-                                        if (response.Metadata.IsAntrolValid)
-                                        {
-                                            log = new WebServiceAPILog();
-                                            log.DateRequest = DateTime.Now;
-                                            log.IPAddress = string.Empty;
-                                            log.UrlAddress = "PrescriptionSalesDetail";
-                                            log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
-                                            {
-                                                Kodebooking = reg.AppointmentNo,
-                                                Taskid = 5,
-                                                Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
-                                            });
-
-                                            svc = new Common.BPJS.Antrian.Service();
-                                            response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
-                                            {
-                                                Kodebooking = reg.AppointmentNo,
-                                                Taskid = 5,
-                                                Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
-                                            });
-                                        }
                                     }
-
-                                    log.Response = JsonConvert.SerializeObject(response);
-                                    log.Save();
                                 }
+
+                                log.Response = JsonConvert.SerializeObject(response);
+                                log.Save();
+                            }
+                            {
+                                var jenisResep = "non racikan";
+                                var std = new AppStandardReferenceItem();
+                                if (std.LoadByPrimaryKey(AppEnum.StandardReference.KioskQueueFar.ToString(), entity.SRKioskQueueType))
                                 {
-                                    var jenisResep = "non racikan";
-                                    var std = new AppStandardReferenceItem();
-                                    if (std.LoadByPrimaryKey(AppEnum.StandardReference.KioskQueueFar.ToString(), entity.SRKioskQueueType))
-                                    {
-                                        if (!string.IsNullOrWhiteSpace(std.Note)) jenisResep = std.Note;
-                                    }
-
-                                    var log = new WebServiceAPILog();
-                                    log.DateRequest = DateTime.Now;
-                                    log.IPAddress = string.Empty;
-                                    log.UrlAddress = "PrescriptionSalesDetail";
-                                    log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Farmasi.Request.Root()
-                                    {
-                                        Kodebooking = reg.AppointmentNo,
-                                        Jenisresep = jenisResep,
-                                        Nomorantrean = entity.KioskQueueNo,
-                                        Keterangan = string.Empty
-                                    });
-
-                                    var svc = new Common.BPJS.Antrian.Service();
-                                    var response = svc.TambahAntrianFarmasi(new Common.BPJS.Antrian.Farmasi.Request.Root()
-                                    {
-                                        Kodebooking = reg.AppointmentNo,
-                                        Jenisresep = jenisResep,
-                                        Nomorantrean = entity.KioskQueueNo,
-                                        Keterangan = string.Empty
-                                    });
-
-                                    log.Response = JsonConvert.SerializeObject(response);
-                                    log.Save();
+                                    if (!string.IsNullOrWhiteSpace(std.Note)) jenisResep = std.Note;
                                 }
+
+                                var log = new WebServiceAPILog();
+                                log.DateRequest = DateTime.Now;
+                                log.IPAddress = string.Empty;
+                                log.UrlAddress = "PrescriptionSalesDetail";
+                                log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Farmasi.Request.Root()
                                 {
-                                    var log = new WebServiceAPILog();
-                                    log.DateRequest = DateTime.Now;
-                                    log.IPAddress = string.Empty;
-                                    log.UrlAddress = "PrescriptionSalesDetail";
-                                    log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
-                                    {
-                                        Kodebooking = reg.AppointmentNo,
-                                        Taskid = 6,
-                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
-                                    });
+                                    Kodebooking = reg.AppointmentNo,
+                                    Jenisresep = jenisResep,
+                                    Nomorantrean = entity.KioskQueueNo,
+                                    Keterangan = string.Empty
+                                });
 
-                                    var svc = new Common.BPJS.Antrian.Service();
-                                    var response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
-                                    {
-                                        Kodebooking = reg.AppointmentNo,
-                                        Taskid = 6,
-                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
-                                    });
+                                var svc = new Common.BPJS.Antrian.Service();
+                                var response = svc.TambahAntrianFarmasi(new Common.BPJS.Antrian.Farmasi.Request.Root()
+                                {
+                                    Kodebooking = reg.AppointmentNo,
+                                    Jenisresep = jenisResep,
+                                    Nomorantrean = entity.KioskQueueNo,
+                                    Keterangan = string.Empty
+                                });
 
-                                    log.Response = JsonConvert.SerializeObject(response);
-                                    log.Save();
-                                }
+                                log.Response = JsonConvert.SerializeObject(response);
+                                log.Save();
+                            }
+                            if (!AntrolTaskQueueProcessor.PharmacyQueueEnabled)
+                            {
+                                var log = new WebServiceAPILog();
+                                log.DateRequest = DateTime.Now;
+                                log.IPAddress = string.Empty;
+                                log.UrlAddress = "PrescriptionSalesDetail";
+                                log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                                {
+                                    Kodebooking = reg.AppointmentNo,
+                                    Taskid = 6,
+                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
+                                });
+
+                                var svc = new Common.BPJS.Antrian.Service();
+                                var response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                                {
+                                    Kodebooking = reg.AppointmentNo,
+                                    Taskid = 6,
+                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
+                                });
+
+                                log.Response = JsonConvert.SerializeObject(response);
+                                log.Save();
                             }
                         }
-                        catch (Exception e)
-                        {
-
-                        }
                     }
+                    catch (Exception e)
+                    {
 
-                    //Commit if success, Rollback if failed
-                    trans.Complete();
+                    }
                 }
 
                 // create resep 23hari
@@ -4027,11 +4071,12 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                     AddReduceMedicationQty(entity.PrescriptionNo, reg.RegistrationNo, reg.SRRegistrationType, !isVoid);
 
 
+
                 if (Helper.IsApotekOnlineIntegration)
                 {
                     try
                     {
-                        // cari header dulu
+                        // cari header
                         var apol = new BpjsApol();
                         apol.Query.Where(
                             apol.Query.PrescriptionNo == txtPrescriptionNo.Text,
@@ -4117,7 +4162,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                         var code = (result?.Metadata.Code ?? "").Trim();
                         var msg = result?.Metadata.Message ?? "";
 
-                        // simpan jejak ke header (kalau kolomnya ada)
+                        // save header
                         apol.METADATACODE = string.IsNullOrEmpty(code) ? "HDR-DEL-UNKNOWN" : $"HDR-DEL-{code}";
                         apol.METADATAMESSAGE = string.IsNullOrWhiteSpace(msg) ? "HapusResep executed" : msg;
                         apol.LastUpdateDateTime = DateTime.Now;
@@ -5171,8 +5216,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                 return;
             }
 
-
-            // --- APOL delete kalau item ini sudah pernah dikirim (code == 200) ---
+            //Apol
             if (Helper.IsApotekOnlineIntegration)
             {
                 try
@@ -5243,7 +5287,6 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
 
                                         if (!string.Equals(code, "200", StringComparison.OrdinalIgnoreCase))
                                         {
-                                            //Alert Kalo Udah Verif
                                             det.METADATACODE = $"DEL-{code}";
                                             det.METADATAMESSAGE = string.IsNullOrWhiteSpace(msg) ? "Gagal hapus di APOL." : msg;
                                             det.LastUpdateDateTime = DateTime.Now;
@@ -5259,7 +5302,6 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                             return;
                                         }
 
-                                        // sukses hapus di APOL → save log di db
                                         det.METADATACODE = "DEL-200";
                                         det.METADATAMESSAGE = string.IsNullOrWhiteSpace(msg) ? "Deleted" : msg;
                                         det.LastUpdateDateTime = DateTime.Now;
@@ -5307,6 +5349,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                             }
                             else
                             {
+                                // BUKAN 200
                                 det.METADATACODE = "DEL-LOCAL";
                                 det.METADATAMESSAGE = "Dihapus lokal (belum pernah terkirim ke APOL).";
                                 det.LastUpdateDateTime = DateTime.Now;
@@ -5455,6 +5498,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                     entity.IsCasemixApproved = true;
 
 
+                //Apol
                 if (Helper.IsApotekOnlineIntegration)
                 {
                     string nosjp = null, noresep = null;
@@ -5502,7 +5546,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                     }
 
                     decimal signa1 = ToDecimal(userControl.QtyOfDosage);
-                    decimal signa2Dec = signa2;
+                    decimal signa2Dec = ToDecimal(signa2);
                     decimal jmlobt = ToDecimal(userControl.TakenQty);
                     decimal daysOfUsage = ToDecimal(userControl.DaysOfUsage);
 
@@ -5545,12 +5589,128 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                     det.KDOBT = kdobt;
                     det.NMOBAT = nmobat;
                     det.SIGNA1OBT = signa2;
-                    det.SIGNA2OBT = ToInt(userControl.QtyOfDosage);
+                    det.SIGNA2OBT = ToDecimal(userControl.QtyOfDosage);
                     if (userControl.IsCompound == true)
                     {
-                        det.PERMINTAAN = ToInt(userControl.PrescriptionQty); // penting utk racikan
+                        string itemIdApol = string.IsNullOrWhiteSpace(userControl.ItemInterventionID)
+                            ? userControl.ItemID
+                            : userControl.ItemInterventionID;
+
+                        var itemApol = new ItemProductMedic();
+
+                        if (!itemApol.LoadByPrimaryKey(itemIdApol))
+                        {
+                            ScriptManager.RegisterStartupScript(
+                                this, GetType(), "apolItemInvalid",
+                                "alert('Data obat untuk perhitungan APOL tidak ditemukan.');",
+                                true);
+                            return;
+                        }
+
+                        // Baca angka biasa maupun pecahan:
+                        // 3/4, 1/2, 7.5/30, 87.5/200, 10, dst.
+                        string dosageText = Convert.ToString(userControl.NumberOfDosage).Trim();
+                        string[] dosageParts = dosageText.Split('/');
+
+                        decimal pembilang = 0m;
+                        decimal penyebut = 1m;
+
+                        var numberStyle =
+                            System.Globalization.NumberStyles.AllowDecimalPoint |
+                            System.Globalization.NumberStyles.AllowLeadingSign;
+
+                        var culture = System.Globalization.CultureInfo.InvariantCulture;
+
+                        // Titik/koma dianggap pemisah desimal, tanpa pemisah ribuan.
+                        bool validDosage =
+                            dosageParts.Length <= 2 &&
+                            decimal.TryParse(
+                                dosageParts[0].Trim().Replace(',', '.'),
+                                numberStyle,
+                                culture,
+                                out pembilang);
+
+                        if (dosageParts.Length == 2)
+                        {
+                            validDosage = validDosage &&
+                                decimal.TryParse(
+                                    dosageParts[1].Trim().Replace(',', '.'),
+                                    numberStyle,
+                                    culture,
+                                    out penyebut);
+                        }
+
+                        if (!validDosage || pembilang <= 0m || penyebut <= 0m)
+                        {
+                            ScriptManager.RegisterStartupScript(
+                                this, GetType(), "apolDosageInvalid",
+                                "alert('Dosis racikan tidak valid. Gunakan angka atau pecahan, contoh 3/4.');",
+                                true);
+                            return;
+                        }
+
+                        decimal dosing = pembilang / penyebut;
+                        decimal sediaanApol = itemApol.Dosage ?? 0m;
+
+                        string unitDosis = Convert.ToString(userControl.SRDosageUnit).Trim();
+                        string unitItem = Convert.ToString(itemApol.SRItemUnit).Trim();
+                        string unitKandungan = Convert.ToString(itemApol.SRDosageUnit).Trim();
+
+                        if (sediaanApol <= 0m ||
+                            string.IsNullOrWhiteSpace(unitDosis) ||
+                            string.IsNullOrWhiteSpace(unitItem) ||
+                            string.IsNullOrWhiteSpace(unitKandungan))
+                        {
+                            ScriptManager.RegisterStartupScript(
+                                this, GetType(), "apolUnitInvalid",
+                                "alert('Sediaan atau satuan obat belum lengkap untuk perhitungan APOL.');",
+                                true);
+                            return;
+                        }
+
+                        decimal permintaanApol;
+
+                        if (unitDosis == unitItem)
+                        {
+                            // Contoh: 3/4 TAB × 200 MG/TAB = 150 MG.
+                            permintaanApol = dosing * sediaanApol;
+                        }
+                        else if (unitDosis == unitKandungan)
+                        {
+                            // Contoh: input 150 MG, kandungan juga MG.
+                            permintaanApol = dosing;
+                        }
+                        else
+                        {
+                            // Ikuti konversi satuan alternatif pada fungsi resep.
+                            var dosageDetails = new ItemProductDosageDetailCollection();
+                            dosageDetails.Query.Where(
+                                dosageDetails.Query.ItemID == itemApol.ItemID);
+                            dosageDetails.LoadAll();
+
+                            var dosageDetail = dosageDetails.SingleOrDefault(
+                                d => d.SRDosageUnit == unitDosis);
+
+                            decimal dosageKonversi = dosageDetail == null
+                                ? 0m
+                                : Convert.ToDecimal(dosageDetail.Dosage);
+
+                            if (dosageKonversi <= 0m)
+                            {
+                                ScriptManager.RegisterStartupScript(
+                                    this, GetType(), "apolConversionInvalid",
+                                    "alert('Konversi satuan dosis obat untuk APOL belum tersedia atau tidak valid.');",
+                                    true);
+                                return;
+                            }
+
+                            // Dosis alternatif -> jumlah unit obat -> satuan kandungan.
+                            permintaanApol = (dosing / dosageKonversi) * sediaanApol;
+                        }
+
+                        det.PERMINTAAN = Math.Round(permintaanApol, 4, MidpointRounding.AwayFromZero);
                     }
-                    det.JMLOBT = ToInt(userControl.TakenQty);
+                    det.JMLOBT = jmlobt;
                     det.JHO = apolJho;
                     det.CATKHSOBT = Convert.ToString(userControl.Notes);
 
@@ -5625,6 +5785,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
             if (!string.IsNullOrEmpty(Request.QueryString["type"]) && Request.QueryString["type"] == "realization")
                 cboParamedicID.Enabled = false;
 
+            //Apol
             if (Helper.IsApotekOnlineIntegration)
             {
                 btnCariPasienSep.Enabled = true;
@@ -6716,17 +6877,94 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
             string nama = cboPoliApol.Text;
         }
 
+        //protected void cboDokterApol_ItemsRequested(object sender, RadComboBoxItemsRequestedEventArgs e)
+        //{
+        //    cboDokterApol.Items.Clear();
+
+        //    try
+        //    {
+        //        // Misalnya ambil dari poli yang sudah dipilih
+        //        string poliKode = cboPoliApol.SelectedValue;
+
+        //        if (string.IsNullOrWhiteSpace(poliKode))
+        //            return;
+
+        //        var sub = new ParamedicBridgingQuery("a");
+        //        var su = new ParamedicQuery("b");
+        //        var sup = new ServiceUnitParamedicQuery("c");
+
+        //        sub.Select(
+        //            sub.BridgingID,
+        //            "<CASE WHEN a.BridgingName = '' THEN b.ParamedicName ELSE a.BridgingName END AS ParamedicName>",
+        //            sub.ParamedicID);
+
+        //        sub.InnerJoin(su).On(
+        //            sub.ParamedicID == su.ParamedicID &&
+        //            sub.SRBridgingType.In(AppEnum.BridgingType.BPJS.ToString()));
+
+        //        // Cari mapping Service Unit berdasarkan BridgingID (Kode Poli BPJS)
+        //        var subx = new ServiceUnitBridgingQuery("a");
+        //        var sux = new ServiceUnitQuery("b");
+
+        //        subx.InnerJoin(sux).On(
+        //            subx.ServiceUnitID == sux.ServiceUnitID &&
+        //            subx.SRBridgingType.In(AppEnum.BridgingType.BPJS.ToString()));
+
+        //        subx.Where(
+        //            subx.BridgingID == poliKode,
+        //            sux.IsActive == true);
+
+        //        var bridging = new ServiceUnitBridging();
+
+        //        if (bridging.Load(subx))
+        //        {
+        //            sub.InnerJoin(sup).On(
+        //                sub.ParamedicID == sup.ParamedicID &&
+        //                sup.ServiceUnitID == bridging.ServiceUnitID);
+        //        }
+
+        //        sub.Where(string.Format(
+        //            "<CASE WHEN a.BridgingName = '' THEN b.ParamedicName ELSE a.BridgingName END LIKE '%{0}%'>",
+        //            e.Text));
+
+        //        sub.Where(su.IsActive == true);
+
+        //        DataTable dt = sub.LoadDataTable();
+
+        //        foreach (DataRow row in dt.Rows)
+        //        {
+        //            RadComboBoxItem item = new RadComboBoxItem();
+
+        //            item.Text =
+        //                (string.IsNullOrEmpty(row["BridgingID"].ToString())
+        //                    ? string.Empty
+        //                    : row["BridgingID"] + " - ")
+        //                + row["ParamedicName"];
+
+        //            item.Value = row["BridgingID"].ToString();
+
+        //            cboDokterApol.Items.Add(item);
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        // Logging
+        //    }
+        //}
+
         protected void cboDokterApol_ItemsRequested(object sender, RadComboBoxItemsRequestedEventArgs e)
         {
             cboDokterApol.Items.Clear();
 
             try
             {
-                // Misalnya ambil dari poli yang sudah dipilih
                 string poliKode = cboPoliApol.SelectedValue;
 
                 if (string.IsNullOrWhiteSpace(poliKode))
                     return;
+
+                string searchText = (e.Text ?? string.Empty).Trim();
+                string bridgingType = AppEnum.BridgingType.BPJS.ToString();
 
                 var sub = new ParamedicBridgingQuery("a");
                 var su = new ParamedicQuery("b");
@@ -6734,67 +6972,77 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
 
                 sub.Select(
                     sub.BridgingID,
-                    "<CASE WHEN a.BridgingName = '' THEN b.ParamedicName ELSE a.BridgingName END AS ParamedicName>",
+                    "<COALESCE(NULLIF(a.BridgingName, ''), b.ParamedicName) AS ParamedicName>",
                     sub.ParamedicID);
 
                 sub.InnerJoin(su).On(
-                    sub.ParamedicID == su.ParamedicID &&
-                    sub.SRBridgingType.In(AppEnum.BridgingType.BPJS.ToString()));
+                    sub.ParamedicID == su.ParamedicID);
 
-                // Cari mapping Service Unit berdasarkan BridgingID (Kode Poli BPJS)
-                var subx = new ServiceUnitBridgingQuery("a");
-                var sux = new ServiceUnitQuery("b");
+                sub.InnerJoin(sup).On(
+                    sub.ParamedicID == sup.ParamedicID);
+
+                var subx = new ServiceUnitBridgingQuery("d");
+                var sux = new ServiceUnitQuery("f");
+
+                subx.Select(subx.ServiceUnitID);
 
                 subx.InnerJoin(sux).On(
-                    subx.ServiceUnitID == sux.ServiceUnitID &&
-                    subx.SRBridgingType.In(AppEnum.BridgingType.BPJS.ToString()));
+                    subx.ServiceUnitID == sux.ServiceUnitID);
 
                 subx.Where(
                     subx.BridgingID == poliKode,
+                    subx.SRBridgingType == bridgingType,
                     sux.IsActive == true);
 
-                var bridging = new ServiceUnitBridging();
+                sub.Where(
+                    sub.SRBridgingType == bridgingType,
+                    su.IsActive == true,
+                    sup.ServiceUnitID.In(subx));
 
-                if (bridging.Load(subx))
+                if (!string.IsNullOrEmpty(searchText))
                 {
-                    sub.InnerJoin(sup).On(
-                        sub.ParamedicID == sup.ParamedicID &&
-                        sup.ServiceUnitID == bridging.ServiceUnitID);
+                    string pattern = "%" + searchText + "%";
+
+                    sub.Where(
+                        sub.Or(
+                            sub.BridgingName.Like(pattern),
+                            sub.And(
+                                sub.Or(
+                                    sub.BridgingName.IsNull(),
+                                    sub.BridgingName == string.Empty),
+                                su.ParamedicName.Like(pattern))));
                 }
 
-                sub.Where(string.Format(
-                    "<CASE WHEN a.BridgingName = '' THEN b.ParamedicName ELSE a.BridgingName END LIKE '%{0}%'>",
-                    e.Text));
-
-                sub.Where(su.IsActive == true);
+                sub.es.Distinct = true;
 
                 DataTable dt = sub.LoadDataTable();
 
                 foreach (DataRow row in dt.Rows)
                 {
-                    RadComboBoxItem item = new RadComboBoxItem();
+                    string kodeDokter = Convert.ToString(row["BridgingID"]);
+                    string namaDokter = Convert.ToString(row["ParamedicName"]);
 
-                    item.Text =
-                        (string.IsNullOrEmpty(row["BridgingID"].ToString())
-                            ? string.Empty
-                            : row["BridgingID"] + " - ")
-                        + row["ParamedicName"];
-
-                    item.Value = row["BridgingID"].ToString();
+                    RadComboBoxItem item = new RadComboBoxItem
+                    {
+                        Text = string.IsNullOrEmpty(kodeDokter)
+                            ? namaDokter
+                            : kodeDokter + " - " + namaDokter,
+                        Value = kodeDokter
+                    };
 
                     cboDokterApol.Items.Add(item);
                 }
             }
             catch (Exception ex)
             {
-                // Logging
+                System.Diagnostics.Trace.TraceError("cboDokterApol_ItemsRequested gagal: {0}", ex.ToString());
             }
         }
 
-        //protected void btnSearchSepByNoKa_Click(object sender, EventArgs e)
-        //{
-        //    // Search logic
-        //}
+        protected void btnSearchSepByNoKa_Click(object sender, EventArgs e)
+        {
+            // Search logic
+        }
 
         protected void cboDokterApol_SelectedIndexChanged(object sender, RadComboBoxSelectedIndexChangedEventArgs e)
         {
@@ -7087,12 +7335,6 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                     return;
                 }
 
-                // case 3: header ADA tapi statusnya BUKAN ORDER (misal sudah 200) → jangan kirim ulang
-                //lblCreateApolResult.Text = $"[Code: {bpjsapol.MetadataCode}] {bpjsapol.MetadataMessage}";
-                //lblCreateApolResult.ForeColor = System.Drawing.Color.Orange;
-                ////btnCreateAPOL.Enabled = false;
-                ///
-
                 var msg = $"[Code: {bpjsapol.METADATACODE}] {bpjsapol.METADATAMESSAGE}";
                 var encodedMsg = HttpUtility.JavaScriptStringEncode(msg);
 
@@ -7147,10 +7389,109 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
             Response.Write(errorMessage);
         }
 
+        private void SetSelectedApolCombo(RadComboBox combo, string value, string text)
+        {
+            combo.Items.Clear();
+            combo.ClearSelection();
+
+            if (string.IsNullOrWhiteSpace(value))
+                return;
+
+            var item = new RadComboBoxItem
+            {
+                Value = value.Trim(),
+                Text = string.IsNullOrWhiteSpace(text)
+                    ? value.Trim()
+                    : text
+            };
+
+            combo.Items.Add(item);
+            item.Selected = true;
+            combo.Text = item.Text;
+        }
+
+        private void PopulatePoliApol(string kodePoli)
+        {
+            if (string.IsNullOrWhiteSpace(kodePoli))
+                return;
+
+            string namaPoli = kodePoli;
+
+            try
+            {
+                var service = new Common.BPJS.VClaim.v11.Service();
+                var result = service.GetPoli(kodePoli);
+
+                if (result != null &&
+                    result.Response != null &&
+                    result.Response.Poli != null)
+                {
+                    var poli = result.Response.Poli
+                        .FirstOrDefault(x => x.Kode == kodePoli);
+
+                    if (poli != null)
+                        namaPoli = poli.Nama;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Tambahkan logging sesuai mekanisme project
+            }
+
+            SetSelectedApolCombo(
+                cboPoliApol,
+                kodePoli,
+                namaPoli);
+        }
+
+        private void PopulateDokterApol(string kodeDokter)
+        {
+            if (string.IsNullOrWhiteSpace(kodeDokter))
+                return;
+
+            string namaDokter = kodeDokter;
+
+            try
+            {
+                var bridging = new ParamedicBridging();
+                bridging.Query.Where(
+                    bridging.Query.SRBridgingType ==
+                        AppEnum.BridgingType.BPJS.ToString(),
+                    bridging.Query.BridgingID == kodeDokter
+                );
+
+                if (bridging.Query.Load())
+                {
+                    if (!string.IsNullOrWhiteSpace(bridging.BridgingName))
+                    {
+                        namaDokter = bridging.BridgingName;
+                    }
+                    else
+                    {
+                        var dokter = new Paramedic();
+
+                        if (dokter.LoadByPrimaryKey(bridging.ParamedicID))
+                        {
+                            namaDokter = dokter.ParamedicName;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // Tambahkan logging sesuai mekanisme project
+            }
+
+            SetSelectedApolCombo(
+                cboDokterApol,
+                kodeDokter,
+                kodeDokter + " - " + namaDokter);
+        }
+
         private string GetNextApolResepNo()
         {
             var coll = new BpjsApolCollection();
-            coll.LoadAll();   // load semua dulu
+            coll.LoadAll();
 
             string lastNo = null;
 
@@ -7183,7 +7524,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                 else
                 {
                     if (prefix == 'Z')
-                        throw new Exception("Sudah mencapai Z9999.");
+                        throw new Exception("Maxed Z9999.");
 
                     char nextPrefix = (char)(prefix + 1);
                     return nextPrefix + "0001";

@@ -4387,6 +4387,12 @@ namespace Temiang.Avicenna.Module.RADT
                                 var svc = new Common.BPJS.Antrian.Service();
 
                                 var time = Convert.ToDateTime(ViewState["task2_registration"]);
+                                var admissionQueued = Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled;
+                                var admissionFinished = DateTimeOffset.Now;
+                                var estimatedTimes = admissionQueued
+                                    ? Common.BPJS.Antrian.AntrolTaskQueueService.EstimateAdmissionTimes(new DateTimeOffset(time), admissionFinished)
+                                    : null;
+
 
                                 if (reg.IsNewPatient ?? false)
                                 {
@@ -4398,7 +4404,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     {
                                         Kodebooking = apptNo,
                                         Taskid = 1,
-                                        Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                        Waktu = admissionQueued ? estimatedTimes[0] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                     });
 
                                     svc = new Common.BPJS.Antrian.Service();
@@ -4406,13 +4412,13 @@ namespace Temiang.Avicenna.Module.RADT
                                     {
                                         Kodebooking = apptNo,
                                         Taskid = 1,
-                                        Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                        Waktu = admissionQueued ? estimatedTimes[0] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                     });
 
                                     log.Response = JsonConvert.SerializeObject(response);
                                     log.Save();
 
-                                    if (response.Metadata.IsAntrolValid) time = time.AddMinutes(2);
+                                    if (response.Metadata.IsAntrolValid && !Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled) time = time.AddMinutes(2);
 
                                     log = new WebServiceAPILog();
                                     log.DateRequest = DateTime.Now;
@@ -4422,7 +4428,7 @@ namespace Temiang.Avicenna.Module.RADT
                                     {
                                         Kodebooking = apptNo,
                                         Taskid = 2,
-                                        Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                        Waktu = admissionQueued ? estimatedTimes[1] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                     });
 
                                     svc = new Common.BPJS.Antrian.Service();
@@ -4430,13 +4436,13 @@ namespace Temiang.Avicenna.Module.RADT
                                     {
                                         Kodebooking = apptNo,
                                         Taskid = 2,
-                                        Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                        Waktu = admissionQueued ? estimatedTimes[1] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                     });
 
                                     log.Response = JsonConvert.SerializeObject(response);
                                     log.Save();
 
-                                    if (response.Metadata.IsAntrolValid) time = time.AddMinutes(2);
+                                    if (response.Metadata.IsAntrolValid && !Common.BPJS.Antrian.AntrolTaskQueueService.AdmissionQueueEnabled) time = time.AddMinutes(2);
                                 }
 
                                 //log = new WebServiceAPILog();
@@ -4461,6 +4467,9 @@ namespace Temiang.Avicenna.Module.RADT
                                 //log.Response = JsonConvert.SerializeObject(response);
                                 //log.Save();
 
+                                if (admissionQueued)
+                                    time = admissionFinished.LocalDateTime;
+
                                 log = new WebServiceAPILog();
                                 log.DateRequest = DateTime.Now;
                                 log.IPAddress = string.Empty;
@@ -4469,7 +4478,7 @@ namespace Temiang.Avicenna.Module.RADT
                                 {
                                     Kodebooking = apptNo,
                                     Taskid = 3,
-                                    Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                    Waktu = admissionQueued ? estimatedTimes[2] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                 });
 
                                 svc = new Common.BPJS.Antrian.Service();
@@ -4477,7 +4486,7 @@ namespace Temiang.Avicenna.Module.RADT
                                 {
                                     Kodebooking = apptNo,
                                     Taskid = 3,
-                                    Waktu = Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
+                                    Waktu = admissionQueued ? estimatedTimes[2] : Convert.ToInt64(new DateTimeOffset(time).ToUnixTimeMilliseconds())
                                 });
 
                                 log.Response = JsonConvert.SerializeObject(response3);
@@ -10386,7 +10395,6 @@ namespace Temiang.Avicenna.Module.RADT
             EventArgs e
         )
         {
-
             if (!string.Equals(
                 AppSession.Parameter.HealthcareID,
                 "RSI",
@@ -10397,12 +10405,29 @@ namespace Temiang.Avicenna.Module.RADT
 
             txtVisitNo.Text = string.Empty;
 
+            string appointmentNo = string.Empty;
+            string patientID = txtPatientID.Text;
+
+            var registration = new Registration();
+
+            if (registration.LoadByPrimaryKey(txtRegistrationNo.Text))
+            {
+                appointmentNo = registration.AppointmentNo;
+
+                if (!string.IsNullOrWhiteSpace(registration.PatientID))
+                {
+                    patientID = registration.PatientID;
+                }
+            }
+
             txtGenerateVisitNo.Text =
                 VisitQueue.TakeQueueVisitPasienTitipan(
                     cboGuarantorID.SelectedValue,
                     cboServiceUnitID.SelectedValue,
                     AppSession.UserLogin.UserID,
-                    DateTime.Today
+                    DateTime.Today,
+                    appointmentNo,
+                    patientID
                 );
         }
 
