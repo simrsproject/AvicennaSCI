@@ -3468,6 +3468,18 @@ namespace Temiang.Avicenna.Module.RADT.Cpoe
         {
             lblMdsValidationCount.Text = "0";
 
+            bool isRsi = string.Equals(
+                AppSession.Parameter.HealthcareID,
+                "RSI",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+            lnkMdsValidation.Visible = isRsi;
+            tmrMdsValidation.Enabled = isRsi;
+
+            if (!isRsi)
+                return;
+
             var paramedicID = AppSession.UserLogin.ParamedicID;
 
             if (string.IsNullOrEmpty(paramedicID))

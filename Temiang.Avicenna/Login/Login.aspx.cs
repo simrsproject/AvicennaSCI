@@ -16,6 +16,15 @@ namespace Temiang.Avicenna
 {
     public partial class Login : BasePage
     {
+        private bool IsRsiHealthcare()
+        {
+            return string.Equals(
+                AppSession.Parameter.HealthcareID,
+                "RSI",
+                StringComparison.OrdinalIgnoreCase
+            );
+        }
+
         private UserLogin _userLogin = new UserLogin();
         protected Brand _brand = new Brand();
         protected void Page_Load(object sender, EventArgs e)
@@ -94,7 +103,8 @@ namespace Temiang.Avicenna
 
                 AppSession.UserLogin = _userLogin;
 
-                Session["ShowMdsValidationPopup"] = true;
+                if (IsRsiHealthcare())
+                    Session["ShowMdsValidationPopup"] = true;
 
                 Page.Response.Redirect(returnUrl);
             }
@@ -111,7 +121,8 @@ namespace Temiang.Avicenna
 
                 AppSession.UserLogin = _userLogin;
 
-                Session["ShowMdsValidationPopup"] = true;
+                if (IsRsiHealthcare())
+                    Session["ShowMdsValidationPopup"] = true;
 
                 ReConsolidateRecord();
 
@@ -226,7 +237,8 @@ namespace Temiang.Avicenna
 
                 AppSession.UserLogin = _userLogin;
 
-                Session["ShowMdsValidationPopup"] = true;
+                if (IsRsiHealthcare())
+                    Session["ShowMdsValidationPopup"] = true;
 
                 Page.Response.Redirect(returnUrl);
             }
@@ -237,7 +249,8 @@ namespace Temiang.Avicenna
 
                 AppSession.UserLogin = _userLogin;
 
-                Session["ShowMdsValidationPopup"] = true;
+                if (IsRsiHealthcare())
+                    Session["ShowMdsValidationPopup"] = true;
 
                 Page.Response.Redirect("~/Default.aspx");
             }

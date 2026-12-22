@@ -307,6 +307,15 @@ namespace Temiang.Avicenna.Module.Reports
             return prg.ProgramID == "SLP.01.0089";
         }
 
+        private bool IsRsiHealthcare()
+        {
+            return string.Equals(
+                AppSession.Parameter.HealthcareID,
+                "RSI",
+                StringComparison.OrdinalIgnoreCase
+            );
+        }
+
         private PrintJobParameterCollection CreateMdsPrintParameters(
         PrintJobParameterCollection sourceParameters,
         string isCasemix)
@@ -562,19 +571,15 @@ namespace Temiang.Avicenna.Module.Reports
         {
             try
             {
-                // Pastikan user adalah DPJP
+                if (!IsRsiHealthcare())
+                    throw new Exception("Fitur Approve MDS hanya tersedia untuk RSI.");
+
                 if (AppSession.UserLogin.SRUserType != "DTR")
-                {
                     throw new Exception("Hanya DPJP yang dapat melakukan Approve MDS.");
-                }
 
-                // Pastikan program yang dibuka adalah MDS
                 if (!IsMdsReport())
-                {
                     throw new Exception("Proses Approve hanya berlaku untuk MDS.");
-                }
 
-                // Proses copy MDS Casemix ke MDS EMR
                 ApproveMdsCaseMix();
 
                 string registrationNo = GetMdsRegistrationNo();
@@ -594,7 +599,6 @@ namespace Temiang.Avicenna.Module.Reports
                     true
                 );
 
-                // Refresh report dan status tombol
                 ShowReport();
             }
             catch (Exception ex)
@@ -623,6 +627,9 @@ namespace Temiang.Avicenna.Module.Reports
         {
             try
             {
+                if (!IsRsiHealthcare())
+                    throw new Exception("Fitur Not Approve MDS hanya tersedia untuk RSI.");
+
                 if (AppSession.UserLogin.SRUserType != "DTR")
                     throw new Exception("Hanya DPJP yang dapat melakukan Not Approve MDS.");
 
@@ -721,12 +728,16 @@ namespace Temiang.Avicenna.Module.Reports
 
             bool isMds = IsMdsReport();
             bool isDpjp = AppSession.UserLogin.SRUserType == "DTR";
+            bool isRsi = IsRsiHealthcare();
 
             btnApprove.Visible = isMds && isDpjp;
             btnNotApprove.Visible = isMds && isDpjp;
 
-            //btnApprove.Enabled = false;
-            //btnNotApprove.Enabled = false;
+            // Layout perbandingan MDS hanya untuk RSI
+            pnlMdsCompare.Visible = isMds && isRsi;
+
+            // Viewer standar untuk rumah sakit lain atau report non-MDS
+            pnlStandardViewer.Visible = !(isMds && isRsi);
 
             if (isMds && isDpjp && !string.IsNullOrEmpty(registrationNo))
             {

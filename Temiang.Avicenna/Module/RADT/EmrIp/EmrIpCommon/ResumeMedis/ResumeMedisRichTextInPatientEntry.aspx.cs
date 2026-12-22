@@ -52,6 +52,15 @@ namespace Temiang.Avicenna.Module.RADT.Emr
     ///
     public partial class ResumeMedisRichTextInPatientEntry : BasePageDialogEntry
     {
+
+        private bool IsRsiHealthcare()
+        {
+            return string.Equals(
+                AppSession.Parameter.HealthcareID,
+                "RSI",
+                StringComparison.OrdinalIgnoreCase
+            );
+        }
         private bool IsCallFromCaseMix => Request.QueryString["csmix"] == "1";
         private bool IsToValidate => Request.QueryString["toValidate"] == "1";
         private bool IsDpjpNotApprove => Request.QueryString["dpjpNotApprove"] == "1";

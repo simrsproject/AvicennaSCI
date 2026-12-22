@@ -56,6 +56,16 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
         {
             pnlMdsDpjpNotification.Visible = false;
 
+            // Notifikasi DPJP hanya ditampilkan untuk RSI
+            bool isRsi = string.Equals(
+                AppSession.Parameter.HealthcareID,
+                "RSI",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+            if (!isRsi)
+                return;
+
             if (string.IsNullOrEmpty(txtRegistrationNo.Text))
                 return;
 
