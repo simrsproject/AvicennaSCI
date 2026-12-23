@@ -34,23 +34,38 @@ namespace Temiang.Avicenna.Module.RADT.Master
             }
             ViewState["IsNewRecord"] = false;
 
-            cboBridgingType.SelectedValue = (String)DataBinder.Eval(DataItem, ClassBridgingMetadata.ColumnNames.SRBridgingType);
+            var bridgingType = Convert.ToString(DataBinder.Eval(DataItem, ClassBridgingMetadata.ColumnNames.SRBridgingType));
+            var bridgingId = Convert.ToString(DataBinder.Eval(DataItem, ClassBridgingMetadata.ColumnNames.BridgingID));
+            var bridgingName = Convert.ToString(DataBinder.Eval(DataItem, ClassBridgingMetadata.ColumnNames.BridgingName));
+
+            ComboBox.SelectedValue(cboBridgingType, bridgingType);
             cboBridgingType_SelectedIndexChanged(null, new RadComboBoxSelectedIndexChangedEventArgs(string.Empty, string.Empty, cboBridgingType.SelectedValue, string.Empty));
-            cboServiceUnitAliasID.SelectedValue = (String)DataBinder.Eval(DataItem, ClassBridgingMetadata.ColumnNames.BridgingID);
-            txtServiceUnitAliasName.Text = (String)DataBinder.Eval(DataItem, ClassBridgingMetadata.ColumnNames.BridgingName);
+
+            // Pastikan nilai BridgingID yang tersimpan tersedia di item combo sebelum dipilih,
+            // karena saat edit form dibuka daftar item belum tentu sudah terisi ulang.
+            if (!string.IsNullOrEmpty(bridgingId) && cboServiceUnitAliasID.Items.FindItemByValue(bridgingId) == null)
+            {
+                cboServiceUnitAliasID.Items.Add(new RadComboBoxItem(bridgingName, bridgingId));
+            }
+            ComboBox.SelectedValue(cboServiceUnitAliasID, bridgingId);
+
+            txtServiceUnitAliasName.Text = bridgingName;
             chkIsActive.Checked = Convert.ToBoolean(DataBinder.Eval(DataItem, ClassBridgingMetadata.ColumnNames.IsActive));
         }
 
         protected void cboBridgingType_SelectedIndexChanged(object o, RadComboBoxSelectedIndexChangedEventArgs e)
         {
             cboServiceUnitAliasID.Items.Clear();
-            cboServiceUnitAliasID.SelectedValue = string.Empty;
+            cboServiceUnitAliasID.SelectedIndex = -1;
             cboServiceUnitAliasID.Text = string.Empty;
 
-            if (e.Value == AppEnum.BridgingType.BPJS.ToString() && Common.Helper.IsBpjsIntegration)
+            var bridgingType = e.Value ?? string.Empty;
+            var bridgingText = e.Text ?? string.Empty;
+
+            if (bridgingType == AppEnum.BridgingType.BPJS.ToString() && Common.Helper.IsBpjsIntegration)
             {
             }
-            else if (e.Value == AppEnum.BridgingType.RS_ONLINE.ToString() && Common.Helper.IsRsOnlineIntegration)
+            else if (bridgingType == AppEnum.BridgingType.RS_ONLINE.ToString() && Common.Helper.IsRsOnlineIntegration)
             {
                 var svc = new Common.RsOnline.Service();
                 var response = svc.ReferensiTempatTidur();
@@ -63,7 +78,7 @@ namespace Temiang.Avicenna.Module.RADT.Master
                     }
                 }
             }
-            else if (e.Value == AppEnum.BridgingType.Inhealth.ToString() && Common.Helper.IsInhealthIntegration)
+            else if (bridgingType == AppEnum.BridgingType.Inhealth.ToString() && Common.Helper.IsInhealthIntegration)
             {
                 var collTitle = new AppStandardReferenceItemCollection();
                 collTitle.Query.Where(
@@ -77,21 +92,20 @@ namespace Temiang.Avicenna.Module.RADT.Master
                 {
                     cboServiceUnitAliasID.Items.Add(new RadComboBoxItem(item.ItemID + " - " + item.ItemName, item.ItemID));
                 }
-            } else if (e.Value.ToLower() == AppParameter.GetParameterValue(AppParameter.ParameterItem.SatuSehatBridgingTypeID).ToLower())
+            } else if (bridgingType.ToLower() == AppParameter.GetParameterValue(AppParameter.ParameterItem.SatuSehatBridgingTypeID).ToLower())
             {
-                if (e.Text.Length < 3)
+                if (bridgingText.Length < 3)
                 {
-                    cboServiceUnitAliasID.DataSource = null;
-                    cboServiceUnitAliasID.DataBind();
                     cboServiceUnitAliasID.Items.Clear();
-                    cboServiceUnitAliasID.SelectedValue = string.Empty;
+                    cboServiceUnitAliasID.SelectedIndex = -1;
+                    cboServiceUnitAliasID.Text = string.Empty;
                     return;
                 }
 
                 var util = new Bridging.SatuSehat.Utils();
                 var token = string.Empty;
                 cboServiceUnitAliasID.Items.Clear();
-                var response = util.RestClientGet(String.Concat("Location?name==", e.Text), string.Empty, ref token);
+                var response = util.RestClientGet(String.Concat("Location?name==", bridgingText), string.Empty, ref token);
                 if (response.StatusCode == System.Net.HttpStatusCode.Created || response.StatusCode == System.Net.HttpStatusCode.OK)
                 {
                     var searchResponse = JsonConvert.DeserializeObject<Temiang.Avicenna.Bridging.SatuSehat.BusinessObject.Master.Location.LocationSearchResponse>(response.Content);
@@ -124,7 +138,7 @@ namespace Temiang.Avicenna.Module.RADT.Master
             }
 
 
-            if (cboBridgingType.SelectedValue.ToLower() == AppParameter.GetParameterValue(AppParameter.ParameterItem.SatuSehatBridgingTypeID).ToLower())
+            if ((cboBridgingType.SelectedValue ?? string.Empty).ToLower() == AppParameter.GetParameterValue(AppParameter.ParameterItem.SatuSehatBridgingTypeID).ToLower())
                 cboServiceUnitAliasID.Filter = RadComboBoxFilter.None;
             else
                 cboServiceUnitAliasID.Filter = RadComboBoxFilter.Contains;
