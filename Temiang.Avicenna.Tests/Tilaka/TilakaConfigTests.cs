@@ -127,10 +127,9 @@ namespace Temiang.Avicenna.Tests.Tilaka
 
             var config = CreateConfig(new Dictionary<string, string>
             {
-                { "TilakaConfigEncryptionKey", key },
                 { "TilakaChannelId", encryptedId },
                 { "TilakaChannelSecret", encryptedSecret }
-            });
+            }, () => key);
 
             Assert.AreEqual("channel-id-123", config.ChannelId);
             Assert.AreEqual("channel-secret-123", config.ChannelSecret);
@@ -141,13 +140,54 @@ namespace Temiang.Avicenna.Tests.Tilaka
         {
             var config = CreateConfig(new Dictionary<string, string>
             {
-                { "TilakaConfigEncryptionKey", string.Empty },
                 { "TilakaChannelId", "plain-channel-id" },
                 { "TilakaChannelSecret", "plain-channel-secret" }
+            }, () => string.Empty);
+
+            Assert.AreEqual("plain-channel-id", config.ChannelId);
+            Assert.AreEqual("plain-channel-secret", config.ChannelSecret);
+        }
+
+        [TestMethod]
+        public void PlaintextConfig_DoesNotLoadEncryptionKey()
+        {
+            var keyLoaded = false;
+            var config = CreateConfig(new Dictionary<string, string>
+            {
+                { "TilakaChannelId", "plain-channel-id" },
+                { "TilakaChannelSecret", "plain-channel-secret" }
+            }, () =>
+            {
+                keyLoaded = true;
+                return "unused-key";
             });
 
             Assert.AreEqual("plain-channel-id", config.ChannelId);
             Assert.AreEqual("plain-channel-secret", config.ChannelSecret);
+            Assert.IsFalse(keyLoaded);
+        }
+
+        [TestMethod]
+        public void EncryptedChannelValues_LoadEncryptionKeyOnce()
+        {
+            const string key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+            var encryptedId = TilakaConfigProtector.Protect("channel-id-123", key);
+            var encryptedSecret = TilakaConfigProtector.Protect("channel-secret-123", key);
+            var loadedCount = 0;
+
+            var config = CreateConfig(new Dictionary<string, string>
+            {
+                { "TilakaChannelId", encryptedId },
+                { "TilakaChannelSecret", encryptedSecret }
+            }, () =>
+            {
+                loadedCount++;
+                return key;
+            });
+
+            Assert.AreEqual("channel-id-123", config.ChannelId);
+            Assert.AreEqual("channel-secret-123", config.ChannelSecret);
+            Assert.AreEqual(1, loadedCount);
         }
 
         [TestMethod]
@@ -158,18 +198,17 @@ namespace Temiang.Avicenna.Tests.Tilaka
 
             Assert.ThrowsException<InvalidOperationException>(() => CreateConfig(new Dictionary<string, string>
             {
-                { "TilakaConfigEncryptionKey", string.Empty },
                 { "TilakaChannelId", encryptedId }
-            }));
+            }, () => string.Empty));
         }
 
-        private static TilakaConfig CreateConfig(IDictionary<string, string> values)
+        private static TilakaConfig CreateConfig(IDictionary<string, string> values, Func<string> getEncryptionKey)
         {
             return new TilakaConfig(key =>
             {
                 string value;
                 return values.TryGetValue(key, out value) ? value : null;
-            });
+            }, getEncryptionKey);
         }
     }
 }

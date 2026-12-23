@@ -139,7 +139,7 @@ namespace Temiang.Avicenna.Common.Tilaka
         private static byte[] DecodeKey(string base64Key)
         {
             if (string.IsNullOrWhiteSpace(base64Key))
-                throw new InvalidOperationException("TilakaConfigEncryptionKey belum diisi.");
+                throw new InvalidOperationException("TilakaConfigEncryptionKey belum diisi di AppParameter.");
 
             byte[] key;
             try

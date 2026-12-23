@@ -33,7 +33,22 @@ namespace Temiang.Avicenna.Common.Tilaka
         public string WebviewRedirectUrl { get; set; }
         public string ClientCertificatePath { get; set; }
         public string ClientCertificatePassword { get; set; }
-        public string ConfigEncryptionKey { get; set; }
+
+        private string _configEncryptionKey;
+        public string ConfigEncryptionKey
+        {
+            get
+            {
+                if (_configEncryptionKey == null)
+                {
+                    var key = _getEncryptionKey == null ? string.Empty : _getEncryptionKey();
+                    _configEncryptionKey = (key ?? string.Empty).Trim();
+                }
+
+                return _configEncryptionKey;
+            }
+            set { _configEncryptionKey = value; }
+        }
 
         public string LiteBaseUrl { get; set; }
         public int LiteTimeoutSeconds { get; set; }
@@ -62,16 +77,18 @@ namespace Temiang.Avicenna.Common.Tilaka
         }
 
         private readonly Func<string, string> _getSetting;
+        private readonly Func<string> _getEncryptionKey;
 
         public TilakaConfig()
-            : this(key => ConfigurationManager.AppSettings[key])
+            : this(key => ConfigurationManager.AppSettings[key],
+                () => TilakaConfigEncryptionKeyStore.GetValue())
         {
         }
 
-        public TilakaConfig(Func<string, string> getSetting)
+        public TilakaConfig(Func<string, string> getSetting, Func<string> getEncryptionKey)
         {
             _getSetting = getSetting ?? (key => ConfigurationManager.AppSettings[key]);
-            ConfigEncryptionKey = GetRawString("TilakaConfigEncryptionKey", string.Empty);
+            _getEncryptionKey = getEncryptionKey;
 
             BaseUrl = GetString("TilakaBaseUrl", DefaultBaseUrl).TrimEnd('/');
             AuthBaseUrl = BaseUrl;
