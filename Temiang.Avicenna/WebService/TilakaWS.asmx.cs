@@ -207,6 +207,20 @@ namespace Temiang.Avicenna.WebService
 
         [WebMethod]
         [ScriptMethod(ResponseFormat = ResponseFormat.Json)]
+        public string EncryptValue(string accessKey, string value)
+        {
+            ValidateAccessKey(accessKey);
+
+            if (string.IsNullOrWhiteSpace(value))
+                throw new Exception("Value yang akan dienkripsi tidak boleh kosong.");
+
+            var config = new TilakaConfig();
+            var encrypted = TilakaConfigProtector.Protect(value, config.ConfigEncryptionKey);
+            return JsonConvert.SerializeObject(new { value = encrypted });
+        }
+
+        [WebMethod]
+        [ScriptMethod(ResponseFormat = ResponseFormat.Json)]
         public string RegisterQuickSignUsers(string accessKey, int max)
         {
             ValidateAccessKey(accessKey);

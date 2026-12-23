@@ -21,6 +21,7 @@ namespace Temiang.Avicenna.Tests.Tilaka
             CollectionAssert.Contains(names, "ReconcilePending");
             CollectionAssert.Contains(names, "ReconcileSigning");
             CollectionAssert.Contains(names, "RegisterQuickSignUsers");
+            CollectionAssert.Contains(names, "EncryptValue");
         }
     }
 }

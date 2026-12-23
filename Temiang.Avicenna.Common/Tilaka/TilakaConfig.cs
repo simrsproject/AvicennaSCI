@@ -33,6 +33,7 @@ namespace Temiang.Avicenna.Common.Tilaka
         public string WebviewRedirectUrl { get; set; }
         public string ClientCertificatePath { get; set; }
         public string ClientCertificatePassword { get; set; }
+        public string ConfigEncryptionKey { get; set; }
 
         public string LiteBaseUrl { get; set; }
         public int LiteTimeoutSeconds { get; set; }
@@ -60,8 +61,18 @@ namespace Temiang.Avicenna.Common.Tilaka
                 : value;
         }
 
+        private readonly Func<string, string> _getSetting;
+
         public TilakaConfig()
+            : this(key => ConfigurationManager.AppSettings[key])
         {
+        }
+
+        public TilakaConfig(Func<string, string> getSetting)
+        {
+            _getSetting = getSetting ?? (key => ConfigurationManager.AppSettings[key]);
+            ConfigEncryptionKey = GetRawString("TilakaConfigEncryptionKey", string.Empty);
+
             BaseUrl = GetString("TilakaBaseUrl", DefaultBaseUrl).TrimEnd('/');
             AuthBaseUrl = BaseUrl;
             CloudBaseUrl = BaseUrl;
@@ -158,22 +169,30 @@ namespace Temiang.Avicenna.Common.Tilaka
             }
         }
 
-        private static string GetString(string key, string fallback)
+        private string GetString(string key, string fallback)
         {
-            var value = ConfigurationManager.AppSettings[key];
+            var value = GetRawString(key, fallback);
+            if (TilakaConfigProtector.IsProtected(value))
+                return TilakaConfigProtector.Unprotect(value, ConfigEncryptionKey);
+            return value;
+        }
+
+        private string GetRawString(string key, string fallback)
+        {
+            var value = _getSetting(key);
             return string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
         }
 
-        private static int GetInt(string key, int fallback)
+        private int GetInt(string key, int fallback)
         {
             int value;
-            return int.TryParse(ConfigurationManager.AppSettings[key], out value) && value > 0 ? value : fallback;
+            return int.TryParse(_getSetting(key), out value) && value > 0 ? value : fallback;
         }
 
-        private static bool GetBool(string key, bool fallback)
+        private bool GetBool(string key, bool fallback)
         {
             bool value;
-            return bool.TryParse(ConfigurationManager.AppSettings[key], out value) ? value : fallback;
+            return bool.TryParse(_getSetting(key), out value) ? value : fallback;
         }
     }
 }

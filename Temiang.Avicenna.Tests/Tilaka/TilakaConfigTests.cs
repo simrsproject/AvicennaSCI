@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -115,6 +116,60 @@ namespace Temiang.Avicenna.Tests.Tilaka
             Assert.AreEqual(TilakaConfig.MaxRegistrationExpireMinutes,
                 TilakaConfig.NormalizeRegistrationExpireMinutes(
                     TilakaConfig.MaxRegistrationExpireMinutes + 1));
+        }
+
+        [TestMethod]
+        public void ChannelValues_EncryptedInAppSettings_AreDecrypted()
+        {
+            const string key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+            var encryptedId = TilakaConfigProtector.Protect("channel-id-123", key);
+            var encryptedSecret = TilakaConfigProtector.Protect("channel-secret-123", key);
+
+            var config = CreateConfig(new Dictionary<string, string>
+            {
+                { "TilakaConfigEncryptionKey", key },
+                { "TilakaChannelId", encryptedId },
+                { "TilakaChannelSecret", encryptedSecret }
+            });
+
+            Assert.AreEqual("channel-id-123", config.ChannelId);
+            Assert.AreEqual("channel-secret-123", config.ChannelSecret);
+        }
+
+        [TestMethod]
+        public void ChannelValues_PlaintextInAppSettings_AreReadAsIs()
+        {
+            var config = CreateConfig(new Dictionary<string, string>
+            {
+                { "TilakaConfigEncryptionKey", string.Empty },
+                { "TilakaChannelId", "plain-channel-id" },
+                { "TilakaChannelSecret", "plain-channel-secret" }
+            });
+
+            Assert.AreEqual("plain-channel-id", config.ChannelId);
+            Assert.AreEqual("plain-channel-secret", config.ChannelSecret);
+        }
+
+        [TestMethod]
+        public void EncryptedChannelValue_WithoutEncryptionKey_Throws()
+        {
+            const string key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+            var encryptedId = TilakaConfigProtector.Protect("channel-id-123", key);
+
+            Assert.ThrowsException<InvalidOperationException>(() => CreateConfig(new Dictionary<string, string>
+            {
+                { "TilakaConfigEncryptionKey", string.Empty },
+                { "TilakaChannelId", encryptedId }
+            }));
+        }
+
+        private static TilakaConfig CreateConfig(IDictionary<string, string> values)
+        {
+            return new TilakaConfig(key =>
+            {
+                string value;
+                return values.TryGetValue(key, out value) ? value : null;
+            });
         }
     }
 }
