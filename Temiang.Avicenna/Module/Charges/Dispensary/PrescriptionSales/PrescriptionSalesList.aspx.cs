@@ -1047,8 +1047,8 @@ namespace Temiang.Avicenna.Module.Charges
                                                 && !string.IsNullOrWhiteSpace(registration.AppointmentNo)
                                                 && registration.SRRegistrationType != AppConstant.RegistrationType.InPatient)
                                             {
-                                                AntrolTaskQueueProcessor.EnqueuePharmacy(
-                                                    registration.AppointmentNo, 7,
+                                                AntrolTaskQueueProcessor.RecordPharmacy(
+                                                    registration.AppointmentNo, pres.PrescriptionNo, 7,
                                                     new DateTimeOffset(pres.CompleteDateTime.Value).ToUnixTimeMilliseconds());
                                             }
                                         }

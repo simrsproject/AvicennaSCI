@@ -18,9 +18,9 @@ namespace Temiang.Avicenna.Bridging
             AntrolTaskQueueService.EnqueueAttendance(booking, task, eventMs);
         }
 
-        internal static void EnqueuePharmacy(string booking, int task, long eventMs)
+        internal static AntrolTaskQueueService.PharmacyRoute RecordPharmacy(string booking, string prescriptionNo, int task, long eventMs)
         {
-            AntrolTaskQueueService.EnqueuePharmacy(booking, task, eventMs);
+            return AntrolTaskQueueService.RecordPharmacy(booking, prescriptionNo, task, eventMs);
         }
 
         public static int Run(string booking = null)

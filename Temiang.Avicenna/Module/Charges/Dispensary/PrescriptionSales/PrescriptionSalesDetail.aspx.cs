@@ -3667,22 +3667,18 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                             }
                         }
                     }
-                    if (Helper.IsBpjsAntrolIntegration
-                        && AntrolTaskQueueProcessor.PharmacyQueueEnabled
-                        && !string.IsNullOrWhiteSpace(reg.AppointmentNo)
+                    /* Automatic Journal Testing End */
+                    if (Helper.IsBpjsAntrolIntegration && !string.IsNullOrWhiteSpace(reg.AppointmentNo)
                         && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
                     {
-                        AntrolTaskQueueProcessor.EnqueuePharmacy(
-                            reg.AppointmentNo, 6, DateTimeOffset.Now.ToUnixTimeMilliseconds());
-                    }
-                    /* Automatic Journal Testing End */
-                    if (Helper.IsBpjsAntrolIntegration)
-                    {
+                        var pharmacyTime = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+                        var route = AntrolTaskQueueProcessor.RecordPharmacy(
+                            reg.AppointmentNo, entity.PrescriptionNo, 6, pharmacyTime);
                         try
                         {
-                            if (!string.IsNullOrWhiteSpace(reg.AppointmentNo) && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
+                            if (route != Common.BPJS.Antrian.AntrolTaskQueueService.PharmacyRoute.Ignore)
                             {
-                                if (!AntrolTaskQueueProcessor.PharmacyQueueEnabled)
+                                if (route == Common.BPJS.Antrian.AntrolTaskQueueService.PharmacyRoute.Direct)
                                 {
                                     var log = new WebServiceAPILog();
                                     log.DateRequest = DateTime.Now;
@@ -3782,7 +3778,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                     log.Response = JsonConvert.SerializeObject(response);
                                     log.Save();
                                 }
-                                if (!AntrolTaskQueueProcessor.PharmacyQueueEnabled)
+                                if (route == Common.BPJS.Antrian.AntrolTaskQueueService.PharmacyRoute.Direct)
                                 {
                                     var log = new WebServiceAPILog();
                                     log.DateRequest = DateTime.Now;
@@ -3792,7 +3788,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                     {
                                         Kodebooking = reg.AppointmentNo,
                                         Taskid = 6,
-                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
+                                        Waktu = pharmacyTime
                                     });
 
                                     var svc = new Common.BPJS.Antrian.Service();
@@ -3800,7 +3796,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                     {
                                         Kodebooking = reg.AppointmentNo,
                                         Taskid = 6,
-                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
+                                        Waktu = pharmacyTime
                                     });
 
                                     log.Response = JsonConvert.SerializeObject(response);

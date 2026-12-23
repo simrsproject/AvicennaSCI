@@ -512,12 +512,10 @@ namespace Temiang.Avicenna.Module.Charges
 
                                         if (!string.IsNullOrWhiteSpace(reg.AppointmentNo) && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
                                         {
-                                            if (AntrolTaskQueueProcessor.PharmacyQueueEnabled)
-                                            {
-                                                AntrolTaskQueueProcessor.EnqueuePharmacy(
-                                                    reg.AppointmentNo, 7, DateTimeOffset.Now.ToUnixTimeMilliseconds());
-                                            }
-                                            else
+                                            var pharmacyTime = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+                                            var route = AntrolTaskQueueProcessor.RecordPharmacy(
+                                                reg.AppointmentNo, prescriptionNo, 7, pharmacyTime);
+                                            if (route == Common.BPJS.Antrian.AntrolTaskQueueService.PharmacyRoute.Direct)
                                             {
     var log = new WebServiceAPILog();
                                             log.DateRequest = DateTime.Now;
@@ -527,7 +525,7 @@ namespace Temiang.Avicenna.Module.Charges
                                             {
                                                 Kodebooking = reg.AppointmentNo,
                                                 Taskid = 7,
-                                                Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
+                                                Waktu = pharmacyTime
                                             });
 
                                             var svc = new Common.BPJS.Antrian.Service();
@@ -535,7 +533,7 @@ namespace Temiang.Avicenna.Module.Charges
                                             {
                                                 Kodebooking = reg.AppointmentNo,
                                                 Taskid = 7,
-                                                Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
+                                                Waktu = pharmacyTime
                                             });
 
                                             log.Response = JsonConvert.SerializeObject(response);
