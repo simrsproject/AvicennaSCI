@@ -389,24 +389,26 @@ namespace Temiang.Avicenna.Common.Worklist.RSBK
             string urllink = null;
             try
             {
-                MySqlConnection connection = new MySqlConnection(connectionString);
-                connection.Open();
-
-                var query = "SELECT urllink FROM examOrder WHERE accession_number = @accession_number AND order_control = 'CM' AND issuer = 'P' ORDER BY createdate DESC;";
-
-                using (var command = new MySqlCommand(query, connection))
+                using (MySqlConnection connection = new MySqlConnection(connectionString))
                 {
-                    command.Parameters.AddWithValue("@accession_number", dataExamOrder.accession_number);
+                    connection.Open();
 
-                    using (var reader = command.ExecuteReader())
+                    var query = "SELECT urllink FROM examOrder WHERE accession_number = @accession_number AND order_control = 'CM' AND issuer = 'P' ORDER BY createdate DESC;";
+
+                    using (var command = new MySqlCommand(query, connection))
                     {
-                        if (reader.Read())
+                        command.Parameters.AddWithValue("@accession_number", dataExamOrder.accession_number);
+
+                        using (var reader = command.ExecuteReader())
                         {
-                            urllink = reader["urllink"].ToString();
-                        }
-                        else
-                        {
-                            Console.WriteLine("No matching records found.");
+                            if (reader.Read())
+                            {
+                                urllink = reader["urllink"].ToString();
+                            }
+                            else
+                            {
+                                Console.WriteLine("No matching records found.");
+                            }
                         }
                     }
                 }
@@ -417,7 +419,7 @@ namespace Temiang.Avicenna.Common.Worklist.RSBK
                 var log = new WebServiceAPILog
                 {
                     DateRequest = DateTime.Now,
-                    IPAddress = "",
+                    IPAddress = "201.5.80.149",
                     UrlAddress = "SERVICERISDCM",
                     Params = JsonConvert.SerializeObject(urllink),
                     Response = ex.Message,
