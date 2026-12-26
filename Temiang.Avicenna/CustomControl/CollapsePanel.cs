@@ -57,7 +57,7 @@ namespace Temiang.Avicenna.CustomControl
         protected override void RenderContents(HtmlTextWriter writer)
         {
             if (!Page.IsPostBack)
-                writer.Write(string.Format("<div style=\"cursor:hand;cursor:pointer;font:bold 11px Verdana;height:24px;background-color:#a8a8a8;vertical-align:middle;\" class=\"cpHeader_{1}\">{0}</div><div style=\"padding-right:0px;padding-left:0px;padding-bottom:0px;padding-top:0px;\" class=\"cpContent_{1}\">", Title, this.ID));
+                writer.Write(string.Format("<div style=\"cursor:hand;cursor:pointer;font:bold 11px Verdana, Tahoma, Arial, sans-serif;height:24px;line-height:24px;padding:0 6px;background-color:#a8a8a8;\" class=\"cpHeader_{1}\">{0}</div><div style=\"padding-right:0px;padding-left:0px;padding-bottom:0px;padding-top:0px;\" class=\"cpContent_{1}\">", Title, this.ID));
 
             base.RenderContents(writer);
 
