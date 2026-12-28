@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tilaka E-Signature — Alur Registrasi sampai Signing</title>
+<style>
+  :root {
+    --ink: #1f2d3d; --muted: #5b6b7c; --line: #d8dee6; --bg: #f6f8fa;
+    --brand: #0b5cab; --brand-soft: #e8f1fb; --ok: #1e7e34; --warn: #a0522d; --bad: #b02a37;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; }
+  header { background: var(--brand); color: #fff; padding: 36px 24px; }
+  header .wrap { max-width: 1080px; margin: 0 auto; }
+  header h1 { margin: 0 0 8px; font-size: 28px; }
+  header p { margin: 0; opacity: .9; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  nav { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+  nav .wrap { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 8px; padding-bottom: 8px; }
+  nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+  nav a:hover { background: var(--brand-soft); color: var(--brand); }
+  main { padding: 28px 0 64px; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 24px 28px; margin-bottom: 20px; }
+  h2 { margin: 0 0 14px; font-size: 22px; color: var(--brand); }
+  h3 { margin: 24px 0 8px; font-size: 17px; }
+  h4 { margin: 18px 0 6px; font-size: 15px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 14px 22px; padding: 0; }
+  li { margin-bottom: 6px; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-family: Consolas, "Courier New", monospace; font-size: 13px; }
+  pre { background: #0f1b2a; color: #d7e3f1; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #eff4f9; font-weight: 600; }
+  tr:nth-child(even) td { background: #fafcfe; }
+  .note { border-left: 4px solid var(--brand); background: var(--brand-soft); padding: 12px 16px; border-radius: 6px; margin: 14px 0; }
+  .warn { border-left: 4px solid var(--warn); background: #fdf1e7; padding: 12px 16px; border-radius: 6px; margin: 14px 0; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 18px; }
+  .flow .step { background: var(--brand-soft); border: 1px solid #bcd6ef; color: var(--brand); border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+  .flow .arrow { color: var(--muted); font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 16px; background: #fbfdff; }
+  .card h4 { margin-top: 0; color: var(--brand); }
+  .pill { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; }
+  .pill.ok { background: #e3f5e8; color: var(--ok); }
+  .pill.warn { background: #fdf1e7; color: var(--warn); }
+  .pill.bad { background: #fbe7e9; color: var(--bad); }
+  .pill.info { background: var(--brand-soft); color: var(--brand); }
+  footer { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
+  @media print { nav { display: none; } body { background: #fff; } section { break-inside: avoid; border: none; padding: 0 0 18px; } header { background: #fff; color: #000; border-bottom: 2px solid #000; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Tilaka E-Signature — Alur Registrasi sampai Signing</h1>
+    <p>Panduan teknis dan operasional integrasi Tilaka di Avicenna · Fase 1 (Sign Plus) dan Fase 2 (Quick Sign)</p>
+  </div>
+</header>
+
+<nav>
+  <div class="wrap">
+    <a href="#arsitektur">Arsitektur</a>
+    <a href="#pengetahuan">Pengetahuan</a>
+    <a href="#fase1">Fase 1: Registrasi</a>
+    <a href="#fase2">Fase 2: Signing</a>
+    <a href="#aksi-halaman">Aksi per Halaman</a>
+    <a href="#endpoint">Endpoint TilakaWS</a>
+    <a href="#status">Status &amp; Kode</a>
+    <a href="#keamanan">Keamanan</a>
+    <a href="#troubleshooting">Troubleshooting</a>
+    <a href="#golive">Go-Live</a>
+    <a href="#glosarium">Glosarium</a>
+    <a href="#konfirmasi-tilaka">Konfirmasi Tilaka</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="arsitektur">
+  <h2>1. Arsitektur: dua produk, dua jaringan</h2>
+  <p>Tilaka tidak dipakai sebagai satu layanan tunggal. Ada dua komponen yang berbeda secara teknis dan operasional:</p>
+
+  <div class="grid">
+    <div class="card">
+      <h4>Sign Plus — API cloud</h4>
+      <p><code>https://sb-api.tilaka.id</code> (sandbox)<br /><code>https://api.tilaka.id</code> (production)</p>
+      <ul>
+        <li>Registrasi &amp; aktivasi sertifikat dokter.</li>
+        <li>OAuth2 client credentials + <strong>mTLS</strong> (bila diwajibkan).</li>
+        <li>Webview registrasi, aktivasi, ubah MFA, ubah tampilan TTD.</li>
+        <li>Callback Registration (hasil KYC) dan Certificate Status.</li>
+        <li>Server Avicenna harus dapat diakses dari internet untuk callback.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Quick Sign — <code>tilaka-lite</code> on-prem</h4>
+      <p><code>https://&lt;host-rs&gt;:8088</code></p>
+      <ul>
+        <li>Upload PDF, request sign, cek status, unduh hasil.</li>
+        <li>Berjalan di Docker: <code>tilaka-lite</code> + MinIO + MariaDB.</li>
+        <li>Autentikasi sistem: client id/secret + IP whitelist.</li>
+        <li>Tanda tangan dilakukan setelah user punya auth session.</li>
+        <li>Tidak memerlukan akses internet untuk signing (kecuali auth user).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Alur besar</h3>
+  <div class="flow">
+    <span class="step">Dokter terdaftar</span><span class="arrow">→</span>
+    <span class="step">Sertifikat aktif</span><span class="arrow">→</span>
+    <span class="step">File Casemix</span><span class="arrow">→</span>
+    <span class="step">Quick Sign user</span><span class="arrow">→</span>
+    <span class="step">Template TTD</span><span class="arrow">→</span>
+    <span class="step">Request sign</span><span class="arrow">→</span>
+    <span class="step">Auth webview</span><span class="arrow">→</span>
+    <span class="step">Callback / polling</span><span class="arrow">→</span>
+    <span class="step">PDF bertanda tangan</span>
+  </div>
+
+  <div class="note">
+    <strong>Poin penting:</strong> Quick Sign hanya bisa dipakai dokter yang sudah memiliki sertifikat <em>Aktif</em> (status 3) dan sudah didaftarkan sebagai Quick Sign user. Jadi Fase 2 selalu bergantung pada Fase 1.
+  </div>
+</section>
+
+<section id="pengetahuan">
+  <h2>2. Pengetahuan dan prasyarat yang diperlukan</h2>
+
+  <h3>2.1 Infrastruktur</h3>
+  <table>
+    <tr><th>Kebutuhan</th><th>Keterangan</th></tr>
+    <tr><td>VM <code>tilaka-lite</code> (full package)</td><td>8 core, RAM 16 GB, disk 200 GB (minimal 50 GB untuk uji), Debian 12 / Ubuntu 22.04. Estimasi hingga 23 TPS.</td></tr>
+    <tr><td>VM <code>tilaka-lite</code> saja</td><td>4 core, RAM 8 GB, disk 30 GB, bila RS sudah punya object storage (S3) dan database sendiri. Estimasi hingga 10 TPS.</td></tr>
+    <tr><td>Docker</td><td>Docker Engine/Desktop + Compose untuk menjalankan <code>tilaka-lite</code>, MinIO, MariaDB.</td></tr>
+    <tr><td>Jaringan</td><td>Server Avicenna ↔ <code>tilaka-lite</code> pada port yang disepakati; server Avicenna harus dapat diakses internet untuk callback Sign Plus.</td></tr>
+    <tr><td>Waktu</td><td>NTP aktif di server Avicenna dan <code>tilaka-lite</code>; HMAC callback memakai timestamp.</td></tr>
+    <tr><td>Penyimpanan</td><td><code>C:\Tilaka\KTP</code> (write), <code>C:\Tilaka\TemplateSign</code> (write), <code>C:\Tilaka\Signed</code> (write), dan lokasi file Casemix yang sudah ada (dibaca saja). TnC tidak lagi dibaca dari file lokal; preview memakai URL <code>TilakaTncPreview</code>. Semuanya masuk kebijakan backup.</td></tr>
+  </table>
+
+  <h3>2.2 Kredensial dan pendaftaran ke Tilaka</h3>
+  <ul>
+    <li><strong>Channel ID</strong> dan <strong>channel secret</strong> untuk Sign Plus dan Quick Sign.</li>
+    <li><strong>Sertifikat mTLS</strong> (bila diwajibkan) beserta password, dipasang di server Avicenna.</li>
+    <li><strong>IP publik server Avicenna</strong> didaftarkan ke Tilaka — allowlist ada di sisi Tilaka, bukan di aplikasi.</li>
+    <li><strong>URL callback</strong> yang didaftarkan: <code>https://&lt;host&gt;/TilakaCallback/Registration</code> dan <code>https://&lt;host&gt;/TilakaCallback/CertificateStatus</code>.</li>
+    <li><strong>Callback signing</strong>: <code>https://&lt;host&gt;/TilakaCallback/Signing</code> — berasal dari
+        <code>tilaka-lite</code> di jaringan RS, tidak memerlukan akses publik.</li>
+    <li><strong>URL redirect</strong> webview: <code>https://&lt;host&gt;/TilakaWebview/Return</code>.</li>
+    <li><strong>Teks dan versi TnC</strong> final dari legal RS; <code>TilakaConsentText</code> berisi kalimat persetujuan singkat yang dikirim sebagai <code>consent_text</code>, <code>TilakaConsentVersion</code> menyimpan versi, dan <code>TilakaTncPreview</code> berisi URL halaman TnC lengkap untuk dialog preview.</li>
+  </ul>
+
+  <h4>Konfigurasi Quick Sign (<code>Web.config</code>)</h4>
+  <table>
+    <tr><th>Key</th><th>Nilai</th><th>Catatan</th></tr>
+    <tr><td><code>TilakaLiteBaseUrl</code></td><td><code>https://&lt;host-rs&gt;:8088</code></td><td>Kosong = Quick Sign nonaktif</td></tr>
+    <tr><td><code>TilakaLiteTimeoutSeconds</code></td><td><code>120</code></td><td></td></tr>
+    <tr><td><code>TilakaLiteIsLogEnabled</code></td><td><code>true</code></td><td>Log ke <code>WebServiceAPILog</code> dengan tag <code>TILAKA</code></td></tr>
+    <tr><td><code>TilakaQuickSignAllowUnsignedCallback</code></td><td><code>false</code></td><td>Bila <code>false</code>, callback tanpa token ditolak</td></tr>
+    <tr><td><code>TilakaQuickSignSignedFolder</code></td><td><code>C:\Tilaka\Signed</code></td><td>Write untuk app pool</td></tr>
+    <tr><td><code>TilakaUploadTemplateSignFilePath</code></td><td><code>C:\Tilaka\TemplateSign</code></td><td>Write untuk app pool</td></tr>
+    <tr><td><code>TilakaQuickSignDefaultTemplateNo</code></td><td>_(kosong)_</td><td>Fallback bila dokter tidak punya template default</td></tr>
+  </table>
+  <div class="note">
+    Auth Quick Sign tetap memakai <code>TilakaBaseUrl</code> + <code>TilakaAuthPath</code>
+    (cloud <code>/auth</code>). Endpoint admin (<code>/addquicksignusers</code>,
+    <code>/quicksign-addtemplates</code>, <code>/quicksign-authsessions</code>) juga memakai
+    cloud <code>TilakaBaseUrl</code>, sedangkan endpoint dokumen
+    (<code>/api/v1/upload</code>, <code>/api/v1/requestquicksign</code>,
+    <code>/api/v1/checksignstatus</code>, <code>/getpresignurl</code>) memakai
+    <code>TilakaLiteBaseUrl</code>. <code>TilakaLiteAuthPath</code> sudah tidak digunakan.
+  </div>
+
+  <h3>2.3 Pengetahuan teknis minimum tim</h3>
+  <table>
+    <tr><th>Topik</th><th>Yang harus dipahami</th></tr>
+    <tr><td>OAuth2</td><td><code>POST /auth</code> dengan <code>grant_type=client_credentials</code>; access token 300 detik; cache dan refresh sebelum kedaluwarsa.</td></tr>
+    <tr><td>HMAC</td><td><code>hash_consent</code> = HMAC-SHA256(secret, channelId + consentText + version + timestamp); <code>x-validation-token</code> = HMAC-SHA256(secret, clientId + timestamp + rawBody).</td></tr>
+    <tr><td>Base64</td><td>Foto KTP dan gambar tanda tangan dikirim sebagai data URI/base64; ukuran mempengaruhi request.</td></tr>
+    <tr><td>KYC</td><td>OTP email, liveness, Dukcapil, manual form; hasil S/F/E/B/D dan <code>manual_registration_status</code>.</td></tr>
+    <tr><td>Sertifikat</td><td>Status 0–4, masa berlaku, aktivasi, revoke, re-enroll.</td></tr>
+    <tr><td>Signing</td><td>Auth session 30 hari, <code>template_no</code>, <code>sequence</code>, koordinat, <code>qr_option</code>, kuota, presigned URL.</td></tr>
+    <tr><td>Privasi</td><td>NIK, email, foto KTP, dan dokumen medis adalah data sensitif (UU PDP); masking log dan kontrol akses wajib.</td></tr>
+  </table>
+</section>
+
+<section id="fase1">
+  <h2>3. Fase 1 — Registrasi dan aktivasi sertifikat dokter</h2>
+  <p>Fase ini sudah diimplementasikan. Hasil akhirnya: dokter memiliki <code>tilaka_name</code> dan sertifikat berstatus <strong>Aktif</strong>.</p>
+
+  <h3>3.1 Persiapan data dokter</h3>
+  <ol>
+    <li><code>Paramedic.IsUsingESignature = 1</code> (diisi melalui database). Hanya dokter dengan flag ini yang muncul di daftar registrasi dan Quick Sign. Riwayat registrasi dokter yang flag-nya dimatikan tetap tampil untuk audit.</li>
+    <li><code>Paramedic.NamaKTP</code> terisi sesuai KTP (bukan nama bergelar).</li>
+    <li><code>Paramedic.Ssn</code> berisi NIK tepat 16 digit dan tidak dipakai dokter lain.</li>
+    <li><code>Paramedic.Email</code> terisi dan aktif (dipakai OTP).</li>
+    <li>Admin mengunggah foto KTP di halaman Tilaka; file disimpan di <code>C:\Tilaka\KTP\{ParamedicID}\{ssn}_{yyyyMMddHHmmss}.jpg</code>.</li>
+  </ol>
+
+  <h3>3.2 Langkah registrasi</h3>
+  <div class="flow">
+    <span class="step">Validasi data</span><span class="arrow">→</span>
+    <span class="step">Generate UUID</span><span class="arrow">→</span>
+    <span class="step">Kirim data KYC</span><span class="arrow">→</span>
+    <span class="step">Webview registrasi</span><span class="arrow">→</span>
+    <span class="step">Callback KYC</span><span class="arrow">→</span>
+    <span class="step">Sertifikat terbit</span><span class="arrow">→</span>
+    <span class="step">Webview aktivasi</span><span class="arrow">→</span>
+    <span class="step">Aktif</span>
+  </div>
+
+  <table>
+    <tr><th>Langkah</th><th>Endpoint</th><th>Data penting</th><th>Hasil di Avicenna</th></tr>
+    <tr><td>1. Generate UUID</td><td><code>POST /generateUUID</code></td><td>Company: <code>?name=&amp;email=</code></td><td><code>RegistrationRequestID</code>, <code>DateExpire</code> (maks 7 hari / 10080 menit), status <code>UuidTerbit</code></td></tr>
+    <tr><td>2. Kirim data KYC</td><td><code>POST /registerForKycCheck</code></td><td><code>registration_id</code>, <code>email</code>, <code>name</code>, <code>nik</code>, <code>photo_ktp</code>, <code>date_expire</code>, <code>is_approved</code>, <code>consent_text</code>, <code>version</code>, <code>hash_consent</code>, <code>consent_timestamp</code></td><td>Snapshot <code>RegisteredName/NIK/Email</code>, consent, status <code>MenungguKyc</code></td></tr>
+    <tr><td>3. Webview registrasi</td><td><code>GET /personal-webview/guide?request_id=...&amp;redirect_url=...</code></td><td>User menyelesaikan OTP, liveness, Tilaka Name, password</td><td>Status tetap <code>MenungguKyc</code></td></tr>
+    <tr><td>4. Callback KYC</td><td><code>POST /TilakaCallback/Registration</code></td><td><code>RegisterID</code>, <code>data.status</code> S/F/E/B/D, <code>reason_code</code>, <code>manual_registration_status</code>, <code>tilaka_name</code></td><td><code>KycStatus</code>, <code>KycReasonCode</code>, <code>ManualRegistrationStatus</code>, <code>TilakaName</code></td></tr>
+    <tr><td>5. Callback sertifikat</td><td><code>POST /TilakaCallback/CertificateStatus</code></td><td><code>request_id</code>, <code>status</code> 1–4, <code>user_identifier</code></td><td><code>CertificateStatus</code>; status 2 = siap aktivasi</td></tr>
+    <tr><td>6. Webview aktivasi</td><td><code>GET /personal-webview/link-account?request_id=...&amp;setting=1&amp;channel_id=...&amp;redirect_url=...</code></td><td>Login Tilaka Name, setujui sertifikat, atur TTD &amp; MFA</td><td>Status <code>SertifikatTerbit</code> → <code>Aktif</code></td></tr>
+    <tr><td>7. Return page</td><td><code>GET /TilakaWebview/Return?request-id=...</code></td><td>Hanya memakai <code>TilakaName</code> tersimpan</td><td>Verifikasi <code>/checkcertstatus</code>, status disegarkan</td></tr>
+    <tr><td>8. Cek Status / rekonsiliasi</td><td><code>POST /userregstatus</code>, <code>POST /checkcertstatus</code>, <code>TilakaWS.ReconcilePending</code></td><td><code>register_id</code> / <code>user_identifier</code></td><td>Fallback bila callback tidak masuk</td></tr>
+  </table>
+
+  <div class="warn">
+    <strong>Jebakan yang sering terjadi:</strong>
+    <ul>
+      <li>Membuat UUID baru saat request lama masih hidup → Tilaka menolak “NIK sedang dalam proses pendaftaran/verifikasi”. Gunakan <em>Lanjutkan</em>.</li>
+      <li>Nama di <code>ParamedicName</code> memuat gelar sehingga tidak cocok dengan Dukcapil. Gunakan <code>NamaKTP</code>.</li>
+      <li>Foto KTP terlalu besar → <code>413 Request Entity Too Large</code>. Kompres sebelum kirim.</li>
+      <li>Jam server tidak sinkron → HMAC callback ditolak.</li>
+    </ul>
+  </div>
+
+  <h3>3.3 Panduan langkah demi langkah (operator)</h3>
+  <p>Bagian ini adalah urutan klik di aplikasi, dari daftar dokter sampai webview Tilaka terbuka.</p>
+
+  <h4>A. Membuka halaman registrasi</h4>
+  <ol>
+    <li>Login ke Avicenna dengan user yang memiliki akses menu <code>01.23.01</code>.</li>
+    <li>Buka menu <strong>Tilaka E-Signature → Monitoring &amp; Registrasi Sertifikat Dokter</strong>
+        (<code>Module/RADT/Tilaka/TilakaRegistrationList.aspx</code>).</li>
+    <li>Isi kolom <strong>Dokter</strong> atau pilih status <strong>Belum terdaftar</strong>, lalu klik
+        <strong>Search</strong>.</li>
+    <li>Pada baris dokter, klik <strong>Detail</strong> di kolom Action. Halaman terbuka:
+        <code>TilakaRegistrationDetail.aspx?md=view&amp;id=&lt;ParamedicID&gt;</code>.</li>
+  </ol>
+
+  <h4>B. Memeriksa data dan memulai pendaftaran</h4>
+  <ol start="5">
+    <li>Periksa <strong>Nama sesuai KTP</strong>, <strong>NIK (SSN)</strong>, dan <strong>Email</strong>.
+        Bila salah, perbaiki di master dokter lalu buka ulang halaman ini.</li>
+    <li>Unggah <strong>Foto KTP</strong> (JPEG/PNG). File disimpan ke <code>C:\Tilaka\KTP\{ParamedicID}\{ssn}_{yyyyMMddHHmmss}.jpg</code>.</li>
+    <li>Centang <strong>“Dokter telah membaca dan menyetujui TnC Tilaka.”</strong></li>
+    <li>Klik <strong>Daftar</strong>. Sistem memanggil <code>/generateUUID</code>. Status berubah menjadi
+        <code>UuidTerbit</code> dan muncul pesan untuk melanjutkan Kirim Data KYC.</li>
+    <li>Klik <strong>Kirim Data KYC</strong>. Sistem mengirim data + foto KTP + consent ke
+        <code>/registerForKycCheck</code>. Status menjadi <code>MenungguKyc</code>.</li>
+  </ol>
+
+  <h4>C. Membuka webview registrasi</h4>
+  <p>Tombol <strong>Buka Webview</strong> muncul saat status <code>MenungguKyc</code>, atau
+  <code>KycGagal</code> untuk melanjutkan <strong>manual form</strong>. Pada status
+  <code>UuidTerbit</code> tombol ini belum tersedia — selesaikan dulu <strong>Kirim Data KYC</strong>.</p>
+  <p>URL yang dibuka bergantung status:</p>
+  <ul>
+    <li><code>MenungguKyc</code> → <code>personal-webview/guide?request_id=...&amp;redirect_url=...</code></li>
+    <li><code>KycGagal</code> tipe <code>register</code> → <code>personal-webview/form?request_id=...&amp;redirect_url=...</code></li>
+    <li><code>SertifikatTerbit</code> → <code>personal-webview/link-account?request_id=...&amp;setting=1&amp;channel_id=...&amp;redirect_url=...</code></li>
+    <li>Re-enroll → <code>personal-webview/kyc/re-enroll?issue_id=...&amp;redirect_url=...</code></li>
+  </ul>
+  <ol start="10">
+    <li>Klik <strong>Buka Webview</strong>. Tab baru terbuka sesuai status di atas.</li>
+    <li>Di webview: masukkan <strong>OTP</strong> yang dikirim ke email dokter, lalu ikuti
+        <strong>liveness</strong>.</li>
+    <li>Buat <strong>Tilaka Name</strong> dan <strong>kata sandi</strong>. Bila gagal Dukcapil, ikuti
+        <strong>Manual Form</strong> (data harus sama persis dengan yang dikirim).</li>
+    <li>Setelah halaman selesai, klik <strong>Kembali ke Halaman Utama</strong>. Browser kembali ke
+        <code>/TilakaWebview/Return?request-id=...</code>.</li>
+    <li>Kembali ke halaman detail Avicenna, klik <strong>Cek Status</strong> bila status belum berubah.</li>
+  </ol>
+
+  <h4>D. Aktivasi sertifikat</h4>
+  <p>Setelah callback Certificate Status masuk dan status menjadi <code>SertifikatTerbit</code>, tombol
+  <strong>Buka Webview</strong> yang sama sekarang membuka <strong>webview aktivasi</strong>
+  (<code>link-account</code>), bukan webview registrasi.</p>
+  <ol start="15">
+    <li>Klik <strong>Buka Webview</strong>.</li>
+    <li>Login dengan Tilaka Name dan kata sandi, setujui informasi sertifikat, atur tampilan tanda tangan
+        dan MFA.</li>
+    <li>Klik <strong>Kembali ke Halaman Utama</strong>; halaman return menampilkan
+        <em>“Aktivasi selesai. Status: Aktif”</em>.</li>
+    <li>Klik <strong>Cek Status</strong> untuk memastikan status akhir <code>Aktif</code>.</li>
+  </ol>
+
+  <div class="note">
+    <strong>Bila macet:</strong> gunakan <strong>Cek Status</strong> di halaman detail. Callback Tilaka bisa
+    tertunda; tombol ini memanggil <code>/userregstatus</code> lalu <code>/checkcertstatus</code>.
+    Tombol <strong>Cek Status Massal</strong> di halaman list memeriksa maksimal 5 record per klik.
+  </div>
+
+  <h4>Tombol yang muncul sesuai status</h4>
+  <table>
+    <tr><th>Status</th><th>Tombol yang tersedia</th><th>Langkah berikutnya</th></tr>
+    <tr><td><code>BelumTerdaftar</code></td><td>Daftar, unggah KTP, centang TnC</td><td>Klik Daftar</td></tr>
+    <tr><td><code>UuidTerbit</code></td><td>Kirim Data KYC, Cek Status</td><td>Kirim data, lalu buka webview</td></tr>
+    <tr><td><code>MenungguKyc</code></td><td>Buka Webview, Cek Status</td><td>Selesaikan webview registrasi</td></tr>
+    <tr><td><code>KycGagal</code></td><td>Buka Webview, Daftar, Cek Status</td><td>Lanjutkan manual form lewat webview; Daftar hanya bila sudah kedaluwarsa</td></tr>
+    <tr><td><code>MenungguVerifikasi</code></td><td>Cek Status</td><td>Tunggu verifikator/validator</td></tr>
+    <tr><td><code>SertifikatTerbit</code></td><td>Buka Webview (aktivasi), Cek Status</td><td>Setujui sertifikat di webview</td></tr>
+    <tr><td><code>Aktif</code></td><td>Cek Status</td><td>Lanjut Fase 2 (Quick Sign)</td></tr>
+    <tr><td><code>Kedaluwarsa</code> / <code>Ditolak</code></td><td>Daftar, Cek Status</td><td>Perbaiki data lalu daftar ulang</td></tr>
+  </table>
+
+  <div class="warn">
+    <strong>Jangan buat UUID baru saat masih ada proses berjalan.</strong> Bila Tilaka membalas
+    “NIK sedang dalam proses pendaftaran/verifikasi”, gunakan webview yang sudah ada, bukan Daftar lagi.
+  </div>
+
+  <h3>3.4 Status yang akan terlihat</h3>
+  <table>
+    <tr><th>Status internal</th><th>Arti</th><th>Tindakan admin</th></tr>
+    <tr><td><code>BelumTerdaftar</code></td><td>Belum ada pendaftaran</td><td>Daftar</td></tr>
+    <tr><td><code>UuidTerbit</code></td><td>UUID ada, data KYC belum dikirim</td><td>Kirim Data KYC</td></tr>
+    <tr><td><code>MenungguKyc</code></td><td>Data terkirim, user belum menyelesaikan webview</td><td>Buka Webview Registrasi</td></tr>
+    <tr><td><code>KycGagal</code></td><td>Liveness/Dukcapil gagal; manual form belum final</td><td>Buka Webview (lanjut manual) / Cek Status</td></tr>
+    <tr><td><code>MenungguVerifikasi</code></td><td>Manual registration V atau sertifikat status 1</td><td>Cek Status</td></tr>
+    <tr><td><code>SertifikatTerbit</code></td><td>Sertifikat terbit, perlu approval user</td><td>Buka Webview Aktivasi</td></tr>
+    <tr><td><code>Aktif</code></td><td>Sertifikat aktif</td><td>Lanjut Fase 2</td></tr>
+    <tr><td><code>Ditolak</code></td><td>Ditolak final verifikator/validator</td><td>Daftar ulang setelah perbaikan data</td></tr>
+    <tr><td><code>Kedaluwarsa</code></td><td><code>DateExpire</code> lewat</td><td>Daftar ulang</td></tr>
+  </table>
+</section>
+
+<section id="fase2">
+  <h2>4. Fase 2 - Quick Sign (tanda tangan dokumen)</h2>
+
+  <div class="note">
+    <strong>Status implementasi:</strong> Fase 2 sudah tersedia di Avicenna (service, repository, callback,
+    halaman, dan rekonsiliasi). Verifikasi ke <code>tilaka-lite</code> belum dilakukan. Selama
+    <code>TilakaLiteBaseUrl</code> kosong, halaman Quick Sign menampilkan pesan konfigurasi dan tidak
+    memanggil API.
+  </div>
+
+  <h3>4.0 Menu dan halaman Quick Sign</h3>
+  <table>
+    <tr><th>Menu</th><th>ProgramID</th><th>Halaman</th></tr>
+    <tr><td>File Casemix</td><td><code>01.23.02</code></td><td><code>TilakaCasemixFileList.aspx</code></td></tr>
+    <tr><td>Tanda Tangan (Quick Sign)</td><td><code>01.23.03</code></td><td><code>TilakaSigningList.aspx</code>, <code>TilakaSigningDetail.aspx</code></td></tr>
+    <tr><td>Quick Sign User</td><td><code>01.23.04</code></td><td><code>TilakaQuickSignUserList.aspx</code></td></tr>
+    <tr><td>Template Tanda Tangan</td><td><code>01.23.05</code></td><td><code>TilakaTemplateSignFileList.aspx</code></td></tr>
+    <tr><td>Auth Interval</td><td><code>01.23.06</code></td><td><code>TilakaAuthIntervalList.aspx</code></td></tr>
+  </table>
+
+  <h3>4.1 Data file Casemix (read-only)</h3>
+  <p>Data dokumen yang akan ditandatangani <strong>sudah tersedia</strong> di tabel <code>TilakaCasemixFile</code>. Modul ini tidak melakukan input, unggah, edit, atau hapus — hanya menampilkan dan memproses.</p>
+  <ol>
+    <li>Modul membaca baris <code>TilakaCasemixFile</code> dan menampilkan <strong>RegistrationNo, ParamedicID, FileName, FilePath</strong>.</li>
+    <li>File fisik dibaca dari <code>FilePath</code> saat request signing; isinya harus PDF (Quick Sign tidak menerima format lain).</li>
+    <li>Kolom <strong>Action</strong> berisi tombol <strong>Process Signature</strong>. Tombol tetap tampil
+        tetapi <em>disabled</em> bila dokter <code>Paramedic.IsUsingESignature</code> bukan <code>1</code>,
+        atau bila request terakhir masih berjalan/sudah selesai. Tombol aktif bila belum ada request
+        atau request terakhir <code>Failed</code>.</li>
+    <li>Menekan tombol menjalankan request sign dengan signer = dokter <code>ParamedicID</code>, posisi tanda tangan 1/1/1/1/1, lalu menampilkan status per signer dan tautan auth webview.</li>
+    <li>Baris yang sudah diproses menampilkan status request terbaru; tombol Process Signature kembali disabled.</li>
+  </ol>
+  <div class="note">Satu file boleh diajukan lebih dari sekali (mis. signing gagal atau perlu koreksi). Status file diturunkan dari request terbaru: <em>Belum diproses</em>, <em>Requested</em>, <em>InProgress</em>, <em>Completed</em>, <em>Failed</em>. Tidak ada kolom status terpisah di <code>TilakaCasemixFile</code>.</div>
+
+  <h3>4.2 Onboarding Quick Sign user</h3>
+  <p>Syarat: <code>Paramedic.IsUsingESignature = 1</code>, sertifikat dokter <strong>Aktif</strong>, dan <code>TilakaName</code> terisi.</p>
+  <pre><code>POST {TilakaBaseUrl}/addquicksignusers
+Authorization: Bearer &lt;access_token&gt;
+Content-Type: application/json
+
+{
+  "users": [
+    { "email": "dokter@rs.example" }
+  ]
+}</code></pre>
+  <p>Respons berisi status per email. Error yang mungkin: <em>User does not exist</em>, <em>User is already registered for Quicksign</em>, <em>User does not have active certificate</em>, <em>Interval tidak valid, sertifikat user akan expired pada ...</em>.</p>
+  <div class="note">
+    Onboarding bisa dilakukan satu per satu dari halaman <strong>Quick Sign User</strong>, atau secara batch
+    lewat endpoint job <code>RegisterQuickSignUsers</code> (lihat bagian 5.3).
+  </div>
+
+  <h3>4.3 Template tanda tangan</h3>
+  <p>Template adalah <strong>PDF terpisah dari dokumen bisnis</strong>. Template didaftarkan sekali per dokter,
+  lalu dipakai berulang saat signing. Dokumen Casemix tetap diunggah lewat <code>/api/v1/upload</code>.</p>
+
+  <p>Di Avicenna, template dikelola lewat tabel <code>TilakaTemplateSignFile</code>:</p>
+  <ul>
+    <li>Admin membuat template dari toolbar <strong>New</strong> di halaman Template; dokter dipilih dari dropdown yang hanya berisi <code>IsUsingESignature = 1</code>.</li>
+    <li><code>TemplateNo</code> dibuat otomatis dengan pola <code>TTD-{ParamedicID}-{XX}</code>, mis. <code>TTD-DR001-01</code>.</li>
+    <li>File disimpan di <code>C:\Tilaka\TemplateSign\{ParamedicID}\{TemplateNo}_{yyyyMMddHHmmss}.pdf</code>.</li>
+    <li>Template baru memiliki <strong>Is Default</strong> tercentang; default lama otomatis menjadi non-default.</li>
+    <li><strong>Edit</strong> hanya mengubah <strong>Is Default</strong> dan <strong>Is Active</strong>; dokter dan file tidak dapat diubah.</li>
+    <li><strong>Register</strong> dilakukan dari list, bukan dari detail, dan memanggil <code>quicksign-addtemplates</code>. Setelah berhasil, <code>IsRegistered = 1</code> dan <code>RegisteredDateTime</code> diisi.</li>
+    <li><strong>Is Active = 0</strong> hanya menonaktifkan template secara lokal; template tetap ada di Tilaka.</li>
+  </ul>
+
+  <pre><code>POST {TilakaBaseUrl}/quicksign-addtemplates
+Authorization: Bearer &lt;access_token&gt;
+
+{
+  "templates": [
+    {
+      "file_name": "Template TTD Dokter DR001",
+      "template_number": "TTD-DR001-01",
+      "template_file": "&lt;base64 PDF template&gt;",
+      "assigned_users": [
+        { "user_identifier": "dokter001", "email": "dokter@rs.example" }
+      ]
+    }
+  ]
+}</code></pre>
+  <p>Batas 5 template/user per panggilan. Menambah template baru <strong>membatalkan auth session</strong>
+  user dan memotong kuota; user harus aktivasi ulang sebelum signing.</p>
+  <div class="note">Jangan menaruh file Casemix ke <code>template_file</code>. Template adalah specimen
+  tanda tangan; dokumen yang ditandatangani dikirim lewat <code>list_pdf[].filename</code>.</div>
+
+  <h3>4.4 Membuat request tanda tangan</h3>
+  <div class="flow">
+    <span class="step">File Casemix</span><span class="arrow">→</span>
+    <span class="step">Process Signature (DPJP)</span><span class="arrow">→</span>
+    <span class="step">Upload ke Tilaka</span><span class="arrow">→</span>
+    <span class="step">Request sign</span><span class="arrow">→</span>
+    <span class="step">Auth webview</span><span class="arrow">→</span>
+    <span class="step">Signing</span><span class="arrow">→</span>
+    <span class="step">Unduh</span>
+  </div>
+
+  <h4>Upload file Casemix ke tilaka-lite</h4>
+  <p>Aplikasi membaca file dari <code>TilakaCasemixFile.FilePath</code>, lalu mengirimkannya ke Tilaka. Nama file lokal tidak dipakai untuk request signing.</p>
+  <pre><code>POST {TilakaLiteBaseUrl}/api/v1/upload
+Authorization: Bearer &lt;access_token&gt;
+Content-Type: multipart/form-data
+
+file = &lt;dokumen.pdf&gt;
+
+Response: { "success": true, "message": "File uploaded successfully",
+            "filename": "b95d459d34cb4836977d_Test Document.pdf" }</code></pre>
+  <p><strong>Simpan <code>filename</code> persis.</strong> Nama file lokal tidak boleh dipakai untuk request sign.</p>
+
+  <h4>Request sign</h4>
+  <pre><code>POST {TilakaLiteBaseUrl}/api/v1/requestquicksign
+Authorization: Bearer &lt;access_token&gt;
+
+{
+  "request_id": "8f14e45fceea167a5a36dedd4bea2543",
+  "signatures": [
+    {
+      "user_identifier": "dokter001",
+      "email": "dokter@rs.example",
+      "signature_image": "&lt;base64 jpeg/png&gt;",
+      "sequence": 1
+    }
+  ],
+  "list_pdf": [
+    {
+      "filename": "b95d459d34cb4836977d_Test Document.pdf",
+      "template_no": "TTD-DR001-01",
+      "signatures": [
+        {
+          "user_identifier": "dokter001",
+          "width": 1,
+          "height": 1,
+          "coordinate_x": 1,
+          "coordinate_y": 1,
+          "page_number": 1,
+          "reason": "Menyetujui isi dokumen",
+          "location": "Jakarta",
+          "qr_option": "QRCOMBINE"
+        }
+      ]
+    }
+  ]
+}</code></pre>
+  <ul>
+    <li><code>request_id</code> unik global, maks 50 karakter.</li>
+    <li><code>sequence</code> wajib untuk lebih dari satu signer.</li>
+    <li><code>qr_option</code>: <code>QRONLY</code> atau <code>QRCOMBINE</code> (opsional).</li>
+    <li><code>signature_image</code> dapat diisi per signer dan per tanda tangan.</li>
+    <li>Posisi tanda tangan saat ini memakai nilai tetap <code>page_number=1</code>, <code>coordinate_x=1</code>, <code>coordinate_y=1</code>, <code>width=1</code>, <code>height=1</code>.</li>
+  </ul>
+
+  <h4>Respons auth</h4>
+  <pre><code>{
+  "success": true,
+  "message": "request quicksign success",
+  "auth_response": [
+    {
+      "url": "https://.../personal-webview/signing/authhash/pinform?...",
+      "user_identifier": "dokter001",
+      "status": false,
+      "error_message": null,
+      "token_key": "..."
+    }
+  ],
+  "failed_doc_name": null
+}</code></pre>
+  <p><code>status=false</code> berarti signer belum punya auth session aktif: buka <code>url</code> di browser, login Tilaka + OTP/FR. Setelah sukses, auth session berlaku 30 hari.</p>
+
+  <h4>Cek status</h4>
+  <pre><code>POST {TilakaLiteBaseUrl}/api/v1/checksignstatus
+{ "request_id": "8f14e45fceea167a5a36dedd4bea2543" }
+
+Response:
+{
+  "success": true,
+  "message": "DONE",
+  "status": [
+    { "sequence": 1, "status": "DONE", "user_identifier": "dokter001",
+      "num_signatures": 1, "num_signatures_done": 1 }
+  ],
+  "request_id": "8f14e45fceea167a5a36dedd4bea2543",
+  "list_pdf": [
+    { "filename": "...", "error": false, "presigned_url": "https://..." }
+  ]
+}</code></pre>
+  <p>Status per signer: <code>UNAUTHORIZED</code>, <code>PROCESS</code>, <code>DONE</code>, <code>FAILED</code>, <code>DENIED</code>.</p>
+
+  <h4>Callback signing</h4>
+  <pre><code>POST {Avicenna}/TilakaCallback/Signing
+
+{
+  "success": true,
+  "message": "DONE",
+  "request_id": "8f14e45fceea167a5a36dedd4bea2543",
+  "user_info": {
+    "sequence": 1, "status": "DONE", "user_identifier": "dokter001",
+    "num_signatures": 1, "num_signatures_done": 1
+  },
+  "sign_info": [
+    { "filename": "...", "status": "DONE", "presigned_url": "https://..." }
+  ]
+}</code></pre>
+  <p>Callback dikirim <strong>per signer</strong>. Aplikasi harus idempoten dan tidak menurunkan status yang sudah <code>DONE</code>.</p>
+  <p><strong>Autentikasi callback:</strong> bila header <code>x-validation-token</code> dikirim, nilainya diverifikasi
+  dengan HMAC (client id + timestamp + raw body). Bila header tidak ada, callback hanya diproses jika
+  <code>TilakaQuickSignAllowUnsignedCallback=true</code>; selain itu dicatat sebagai
+  <code>callback-unsigned</code> dan diabaikan. Semua callback tetap dibalas HTTP 200.</p>
+  <p>Status request: <code>Requested</code> → <code>InProgress</code> → <code>Completed</code> / <code>Failed</code>.
+  Hanya satu request aktif per file Casemix (filtered unique index pada <code>IsActive = 1</code>).</p>
+
+  <h4>Unduh hasil</h4>
+  <ul>
+    <li>Gunakan <code>presigned_url</code> dari callback/status. URL berlaku terbatas (default 86400 detik).</li>
+    <li>Bila kedaluwarsa: <code>GET {TilakaLiteBaseUrl}/getpresignurl?filename=&lt;filename&gt;</code>.</li>
+    <li>Jika <code>TilakaQuickSignSignedFolder</code> terisi, simpan salinan ke
+      <code>{folder}\&lt;yyyy&gt;\&lt;MM&gt;\&lt;request_id&gt;\&lt;filename&gt;</code> dan catat path absolutnya di
+      <code>SignedFilePath</code>/<code>DownloadPath</code>.</li>
+    <li>Jika <code>TilakaQuickSignSignedFolder</code> kosong, simpan salinan di folder yang sama dengan
+      <code>FilePath</code> Casemix memakai <code>&lt;filename&gt;</code>, lalu catat path absolutnya.</li>
+    <li>Unduh ke user lewat handler ber-<code>ProgramID</code>, bukan URL publik langsung.</li>
+  </ul>
+
+  <h3>4.5 Monitoring auth session</h3>
+  <pre><code>GET {TilakaBaseUrl}/quicksign-authsessions?email=&amp;auth_status=active&amp;page_number=1&amp;limit=25
+Authorization: Bearer &lt;access_token&gt;</code></pre>
+  <p><code>auth_status</code>: <code>active</code>, <code>expired</code>, <code>not_activated</code>. Dipakai untuk melihat siapa yang perlu aktivasi ulang sebelum signing.</p>
+
+  <h3>4.6 Kuota dan batasan</h3>
+  <ul>
+    <li>Aktivasi auth session memotong kuota sebanyak jumlah template user.</li>
+    <li>Menambah template baru memotong kuota dan membatalkan auth session.</li>
+    <li>Setiap tanda tangan pada dokumen memotong kuota sesuai jumlah signature.</li>
+    <li>Satu request dapat berisi beberapa signer dan beberapa halaman.</li>
+  </ul>
+
+  <h3>4.7 Panduan langkah demi langkah (operator)</h3>
+
+  <h4>A. Onboarding Quick Sign user</h4>
+  <ol>
+    <li>Buka <strong>Tilaka E-Signature → Quick Sign User</strong> (<code>01.23.04</code>).</li>
+    <li>Filter status <strong>Belum terdaftar</strong>; tombol <strong>Daftarkan Quick Sign</strong> hanya
+        muncul untuk dokter dengan sertifikat <code>Aktif</code>.</li>
+    <li>Klik tombol. Sistem memanggil <code>/addquicksignusers</code>.</li>
+    <li>Status berubah menjadi <strong>Terdaftar</strong> dan tanggal terisi. Bila email sudah terdaftar,
+        aplikasi tetap menandai terdaftar (idempoten).</li>
+  </ol>
+
+  <h4>B. Template tanda tangan</h4>
+  <ol start="5">
+    <li>Buka <strong>Template Tanda Tangan</strong> (<code>01.23.05</code>).</li>
+    <li>Isi ID dokter, pilih PDF, klik <strong>Upload</strong>. Nomor template terbentuk otomatis
+        <code>TTD-{ParamedicID}-01</code>; file tersimpan di <code>C:\Tilaka\TemplateSign\</code>.</li>
+    <li>Template pertama otomatis menjadi default.</li>
+    <li>Klik <strong>Daftarkan</strong> untuk memanggil <code>/quicksign-addtemplates</code>.
+        Setelah sukses, <code>IsRegistered = 1</code>.</li>
+    <li>Perhatikan peringatan: auth session dokter batal dan kuota berkurang.</li>
+  </ol>
+
+  <h4>C. Process Signature</h4>
+  <ol start="10">
+    <li>Buka <strong>File Casemix</strong> (<code>01.23.02</code>).</li>
+    <li>Pada baris yang belum diproses, klik <strong>Process Signature</strong>.</li>
+    <li>Sistem memakai DPJP (<code>ParamedicID</code>), template default, dan posisi 1/1/1/1/1.
+        Bila salah satu prasyarat tidak terpenuhi, pesan kesalahan ditampilkan dan tidak ada panggilan API.</li>
+    <li>Setelah berhasil, halaman status signing terbuka.</li>
+  </ol>
+
+  <h4>D. Auth webview dan signing</h4>
+  <ol start="14">
+    <li>Pada status <code>UNAUTHORIZED</code>, klik <strong>Buka Auth</strong> untuk signer tersebut.</li>
+    <li>Login Tilaka + OTP/FR. Setelah selesai, kembali ke halaman status Avicenna.</li>
+    <li>Klik <strong>Cek Status</strong>; status signer berubah <code>PROCESS</code> → <code>DONE</code>
+        dan request menjadi <code>Completed</code>.</li>
+  </ol>
+
+  <h4>E. Unduh hasil</h4>
+  <ol start="17">
+    <li>Tombol <strong>Unduh PDF</strong> muncul setelah salinan lokal tersimpan.</li>
+    <li>File berada di <code>C:\Tilaka\Signed\{RequestID}\</code> dan disajikan lewat handler
+        ber-<code>ProgramID</code>.</li>
+  </ol>
+
+  <h4>F. Auth interval</h4>
+  <ol start="19">
+    <li>Buka <strong>Auth Interval</strong> (<code>01.23.06</code>).</li>
+    <li>Isi email/status lalu klik <strong>Refresh</strong>.</li>
+    <li>Status yang tampil: <code>active</code>, <code>expired</code>, <code>not_activated</code>.</li>
+  </ol>
+
+  <div class="warn">
+    <strong>Bila tombol tidak muncul:</strong> periksa sertifikat dokter (<code>Aktif</code>), status Quick Sign
+    user, template default yang sudah terdaftar, dan <code>AppUser.SignatureImage</code>.
+  </div>
+
+  <a id="aksi-halaman"></a>
+  <h3>4.8 Action Button per Halaman dan Endpoint Tilaka</h3>
+  <p>Ringkasan lintas Fase 1 dan Fase 2. Action yang tidak memanggil Tilaka ditandai <strong>Lokal</strong>.</p>
+
+  <h4>Legenda target</h4>
+  <table>
+    <tr><th>Target</th><th>Base URL</th><th>Dipakai untuk</th></tr>
+    <tr><td>Sign Plus cloud</td><td><code>TilakaBaseUrl</code> / <code>CloudBaseUrl</code></td><td>Registrasi, sertifikat, admin Quick Sign</td></tr>
+    <tr><td>Quick Sign Lite</td><td><code>TilakaLiteBaseUrl</code></td><td>Upload, request sign, cek status, presigned URL</td></tr>
+    <tr><td>Lokal Avicenna</td><td>Handler/redirect internal</td><td>Preview, unduh, delete, navigasi</td></tr>
+  </table>
+
+  <h4>Fase 1 — Registrasi dan sertifikat</h4>
+  <table>
+    <tr><th>Halaman</th><th>Action</th><th>Endpoint / target</th><th>Hasil</th></tr>
+    <tr><td><code>TilakaRegistrationList</code></td><td>Detail</td><td>Lokal: buka <code>TilakaRegistrationDetail</code></td><td>Membuka detail dokter</td></tr>
+    <tr><td><code>TilakaRegistrationList</code></td><td>Cek Status Massal</td><td><code>POST TilakaWS.asmx/ReconcilePending</code></td><td>Batch <code>/userregstatus</code> + <code>/checkcertstatus</code></td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Baca Persetujuan</td><td>Lokal: <code>TilakaConsentHandler.ashx</code></td><td>Menampilkan teks TnC</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Daftar</td><td><code>POST {TilakaBaseUrl}/generateUUID</code></td><td>UUID terbit; status <code>UuidTerbit</code></td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Re-enroll Sertifikat</td><td><code>POST {TilakaBaseUrl}/generateUUID?request_type=re_enroll&amp;user_identifier=...</code></td><td>Issue ID re-enroll; status <code>UuidTerbit</code></td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Kirim Data KYC</td><td><code>POST {TilakaBaseUrl}/registerForKycCheck</code></td><td>Data KYC terkirim; status <code>MenungguKyc</code></td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Buka Webview — <code>MenungguKyc</code></td><td><code>GET /personal-webview/guide?request_id=...&amp;redirect_url=...</code></td><td>Webview registrasi</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Buka Webview — <code>KycGagal</code> register</td><td><code>GET /personal-webview/form?request_id=...&amp;redirect_url=...</code></td><td>Manual form</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Buka Webview — <code>SertifikatTerbit</code></td><td><code>GET /personal-webview/link-account?request_id=...&amp;setting=1&amp;channel_id=...&amp;redirect_url=...</code> (re-enroll memakai <code>issue_id</code>)</td><td>Aktivasi sertifikat</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Buka Webview — re-enroll</td><td><code>GET /personal-webview/kyc/re-enroll?issue_id=...&amp;redirect_url=...</code></td><td>Liveness re-enroll</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Cek Status</td><td><code>POST {TilakaBaseUrl}/userregstatus</code> (register) / <code>/userreenrollstatus</code> (re-enroll), lalu <code>/checkcertstatus</code></td><td>Update KYC/sertifikat</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Ganti MFA</td><td><code>GET /personal-webview/login?setting=2&amp;tilaka_name=...&amp;channel_id=...&amp;redirect_url=...</code></td><td>Ubah MFA</td></tr>
+    <tr><td><code>TilakaRegistrationDetail</code></td><td>Revoke Sertifikat</td><td>Lokal: buka <code>TilakaRevokeDialog</code></td><td>Dialog konfirmasi revoke</td></tr>
+    <tr><td><code>TilakaRevokeDialog</code></td><td>Proses Revoke</td><td><code>POST {TilakaBaseUrl}/requestRevokeCertificate</code> lalu webview revoke</td><td>Pengajuan revoke</td></tr>
+  </table>
+
+  <h4>Fase 2 — Quick Sign</h4>
+  <table>
+    <tr><th>Halaman</th><th>Action</th><th>Endpoint / target</th><th>Hasil</th></tr>
+    <tr><td><code>TilakaQuickSignUserList</code></td><td>Daftarkan Quick Sign</td><td><code>POST {TilakaBaseUrl}/addquicksignusers</code></td><td>Email terdaftar sebagai Quick Sign user</td></tr>
+    <tr><td><code>TilakaTemplateSignFileList</code></td><td>Register</td><td><code>POST {TilakaBaseUrl}/quicksign-addtemplates</code></td><td>Template terdaftar; <code>IsRegistered=1</code></td></tr>
+    <tr><td><code>TilakaCasemixFileList</code></td><td>Process Signature</td><td><code>POST {TilakaLiteBaseUrl}/api/v1/upload</code> lalu <code>POST /api/v1/requestquicksign</code></td><td>Request signing; <code>AuthUrl</code> jika belum ada auth</td></tr>
+    <tr><td><code>TilakaCasemixFileList</code></td><td>Status</td><td>Lokal: buka <code>TilakaSigningDetail</code></td><td>Detail request signing</td></tr>
+    <tr><td><code>TilakaCasemixFileList</code></td><td>Buka Auth</td><td>Buka <code>TilakaQuickSignSigner.AuthUrl</code></td><td>Auth webview; tidak ada panggilan API saat klik</td></tr>
+    <tr><td><code>TilakaCasemixFileList</code></td><td>Unduh PDF</td><td>Lokal: <code>TilakaSignedFileHandler.ashx</code></td><td>PDF bertanda tangan</td></tr>
+    <tr><td><code>TilakaSigningList</code></td><td>Detail / Unduh</td><td>Lokal: detail atau signed-file handler</td><td>Detail request atau unduh PDF</td></tr>
+    <tr><td><code>TilakaSigningDetail</code></td><td>Cek Status</td><td><code>POST {TilakaLiteBaseUrl}/api/v1/checksignstatus</code></td><td>Update status signer dan PDF</td></tr>
+    <tr><td><code>TilakaSigningDetail</code></td><td>Buka Auth</td><td>Buka <code>AuthUrl</code> tersimpan</td><td>Auth webview</td></tr>
+    <tr><td><code>TilakaSigningDetail</code></td><td>Unduh PDF</td><td>Lokal: <code>TilakaSignedFileHandler.ashx</code>; fallback <code>GET /getpresignurl</code> bila URL kedaluwarsa</td><td>PDF bertanda tangan</td></tr>
+    <tr><td><code>TilakaAuthIntervalList</code></td><td>Refresh</td><td><code>GET {TilakaBaseUrl}/quicksign-authsessions</code></td><td>Daftar auth interval</td></tr>
+    <tr><td><code>TilakaTemplateSignFileDetail</code></td><td>Download PDF</td><td>Lokal: handler file template</td><td>Melihat template</td></tr>
+  </table>
+
+  <h4>Batch dan job</h4>
+  <table>
+    <tr><th>Action/Job</th><th>Endpoint</th><th>Fungsi</th></tr>
+    <tr><td>Cek Status Massal</td><td><code>TilakaWS.asmx/ReconcilePending</code></td><td>Sinkronisasi KYC/sertifikat per batch</td></tr>
+    <tr><td><code>RegisterQuickSignUsers</code></td><td><code>TilakaWS.asmx/RegisterQuickSignUsers</code></td><td>Onboarding Quick Sign user per batch</td></tr>
+    <tr><td><code>ReconcileSigning</code></td><td><code>TilakaWS.asmx/ReconcileSigning</code></td><td>Cek status signing dan unduh PDF</td></tr>
+  </table>
+
+  <div class="note">
+    <strong>Action lokal:</strong> Delete, preview, navigasi Detail/Status, dan unduh lewat handler tidak
+    memanggil Tilaka. Return page <code>/TilakaWebview/Return</code> memproses hasil webview:
+    <code>/userregstatus</code> + <code>/checkcertstatus</code> untuk registrasi,
+    <code>/userreenrollstatus</code> untuk re-enroll, dan status revoke untuk pencabutan.
+  </div>
+</section>
+
+<section id="endpoint">
+  <h2>5. Endpoint TilakaWS untuk Job</h2>
+  <p><code>TilakaWS.asmx</code> menyediakan endpoint batch untuk job terjadwal. Endpoint ini
+  <strong>bukan</strong> API tracking per-request; semua proses berjalan per batch dengan access key.</p>
+
+  <div class="note">
+    <strong>Tiga endpoint yang tersedia:</strong>
+    <code>ReconcilePending</code> untuk registrasi/sertifikat dokter,
+    <code>ReconcileSigning</code> untuk status Quick Sign dan download PDF,
+    serta <code>RegisterQuickSignUsers</code> untuk onboarding Quick Sign user.
+  </div>
+
+  <h3>5.0 Akses, batasan, dan format respons</h3>
+  <table>
+    <tr><th>Item</th><th>Aturan</th></tr>
+    <tr><td>Autentikasi</td><td><code>accessKey</code> dari tabel <code>WebServiceAccessKey</code>; wajib ada dan masih berlaku.</td></tr>
+    <tr><td>Access key tidak valid</td><td>Method melempar exception; job menerima fault/HTTP error, bukan JSON hasil batch.</td></tr>
+    <tr><td><code>max</code></td><td>Default <strong>10</strong>; nilai <code>&lt;= 0</code> atau <code>&gt; 50</code> diubah menjadi 10; maksimal efektif 50.</td></tr>
+    <tr><td>Format</td><td><code>POST</code> JSON ke <code>/WebService/TilakaWS.asmx/&lt;Method&gt;</code>.</td></tr>
+    <tr><td>HTTP status</td><td>Batch yang selesai tetap HTTP 200 walaupun ada item gagal; periksa <code>failed</code> dan <code>messages</code>.</td></tr>
+    <tr><td>Pembungkus ASMX</td><td>Respons JSON <code>ScriptService</code> biasanya berbentuk <code>{ "d": "{...json string...}" }</code>; parse <code>d</code> satu kali lagi.</td></tr>
+  </table>
+
+  <pre><code># Contoh panggilan
+POST https://&lt;host&gt;/WebService/TilakaWS.asmx/ReconcilePending
+Content-Type: application/json
+
+{
+  "accessKey": "&lt;access-key&gt;",
+  "max": 20
+}</code></pre>
+
+  <h3>5.1 ReconcilePending</h3>
+  <p><strong>Tujuan:</strong> menyamakan status registrasi KYC dan sertifikat dokter di Avicenna dengan
+  data Tilaka.</p>
+
+  <h4>Input</h4>
+  <table>
+    <tr><th>Parameter</th><th>Keterangan</th></tr>
+    <tr><td><code>accessKey</code></td><td>Access key job.</td></tr>
+    <tr><td><code>max</code></td><td>Jumlah record maksimal yang diperiksa.</td></tr>
+  </table>
+
+  <h4>Data yang diproses</h4>
+  <p><code>FindPending(max)</code> mengambil <code>TilakaRegistration</code> dengan <code>IsLatest = 1</code>
+  dan salah satu kondisi berikut:</p>
+  <ul>
+    <li><code>CertificateStatus</code> null,</li>
+    <li><code>CertificateStatus &lt; 3</code>,</li>
+    <li><code>CertificateExpiryDate &lt;= now + 30 hari</code>,</li>
+    <li><code>CertificateDataStatus = Revoke</code>.</li>
+  </ul>
+  <p>Record diurutkan berdasarkan <code>LastCheckedDateTime</code> paling lama.</p>
+
+  <h4>Alur per record</h4>
+  <ol>
+    <li>Jika <code>RegistrationRequestID</code> terisi, panggil <code>/userregstatus</code>.
+      <ul>
+        <li>Gagal: simpan <code>LastErrorMessage</code>, tambah <code>failed</code>, lanjut record berikutnya.</li>
+        <li>Sukses: update <code>TilakaName</code>, <code>KycStatus</code>, <code>ManualRegistrationStatus</code>, dan <code>KycReasonCode</code>.</li>
+      </ul>
+    </li>
+    <li>Jika <code>TilakaName</code> terisi, panggil <code>/checkcertstatus</code>.
+      <ul>
+        <li>Gagal: tambah <code>failed</code> dan message.</li>
+        <li>Status boleh diterapkan: update <code>CertificateStatus</code>, <code>CertificateDataStatus</code>, serial, tanggal aktif, dan tanggal expired.</li>
+        <li>Status mundur/tidak valid: tidak menimpa status yang lebih maju; tambah <code>failed</code> dan message.</li>
+      </ul>
+    </li>
+    <li>Update <code>LastCheckedDateTime</code>, <code>LastCheckSource = reconcile</code>, dan
+      <code>RegistrationState</code>.</li>
+    <li>Simpan record; tambah <code>changed</code> jika ada perubahan.</li>
+  </ol>
+
+  <h4>Response</h4>
+  <pre><code>{
+  "checked": 10,
+  "changed": 3,
+  "failed": 1,
+  "messages": [
+    "DR001: status sertifikat diabaikan karena tidak lebih maju."
+  ]
+}</code></pre>
+
+  <div class="warn">
+    <strong>Catatan:</strong> jika <code>userregstatus</code> gagal, <code>checkcertstatus</code> untuk record
+    tersebut dilewati. Record revoked tetap ikut dicek karena termasuk filter <code>FindPending</code>.
+  </div>
+
+  <h3>5.2 ReconcileSigning</h3>
+  <p><strong>Tujuan:</strong> mengecek status request Quick Sign, memperbarui status signer, dan mengunduh
+  PDF bertanda tangan jika sudah selesai.</p>
+
+  <h4>Prasyarat</h4>
+  <ul>
+    <li><code>TilakaLiteBaseUrl</code> terisi; jika kosong, endpoint mengembalikan <code>failed = 1</code>.</li>
+    <li><code>TilakaQuickSignSignedFolder</code> opsional. Jika kosong, PDF hasil disimpan di folder
+      <code>FilePath</code> Casemix; folder tersebut harus dapat ditulis oleh AppPool.</li>
+  </ul>
+
+  <h4>Alur per request</h4>
+  <ol>
+    <li>Ambil request aktif dari <code>TilakaQuickSignRepository.FindPending(max)</code>, urut
+      <code>LastUpdateDateTime</code> lalu <code>RequestDateTime</code>.</li>
+    <li>Panggil <code>/api/v1/checksignstatus</code>.
+      <ul>
+        <li>Gagal: simpan <code>ErrorMessage</code>, update <code>LastUpdateDateTime</code>,
+          tambah <code>failed</code>, lanjut request berikutnya.</li>
+        <li>Sukses: update status signer yang boleh berubah, jumlah signature, dan <code>LastCheckedDateTime</code>.</li>
+      </ul>
+    </li>
+    <li>Tentukan state: <code>Completed</code>, <code>Failed</code>, atau <code>InProgress</code>.</li>
+    <li>Jika <code>Completed</code> dan <code>SignedFilePath</code> kosong:
+      <ul>
+        <li>ambil presigned URL dari <code>list_pdf</code>;</li>
+        <li>jika URL tidak ada, <code>FilePath</code> tidak valid, atau download gagal:
+          <code>failed</code> bertambah, message dicatat, status tetap <code>InProgress</code>;</li>
+        <li>jika download sukses: isi <code>SignedFilePath</code> dengan path absolut, status
+          <code>Completed</code>, <code>IsActive = false</code>, dan <code>CompletedDateTime</code>.</li>
+      </ul>
+    </li>
+    <li>Jika state <code>Failed</code>: status <code>Failed</code>, <code>IsActive = false</code>.</li>
+    <li>Jika <code>InProgress</code>: status <code>InProgress</code>, <code>IsActive = true</code>.</li>
+    <li>Simpan request dan signer; <code>LastUpdateByUserID = TILAKA-RECONCILE</code>.</li>
+  </ol>
+
+  <h4>Response</h4>
+  <pre><code>{
+  "checked": 10,
+  "changed": 4,
+  "failed": 1,
+  "messages": [
+    "req-123: gagal mengunduh dokumen bertanda tangan: ..."
+  ]
+}</code></pre>
+
+  <div class="warn">
+    <strong>Penting:</strong> request yang gagal dicek tetap di-update agar tidak memblokir request lain.
+    Download bukan endpoint terpisah; download hanya bagian dari <code>ReconcileSigning</code>.
+    Jika <code>TilakaQuickSignSignedFolder</code> kosong, PDF hasil disimpan di folder
+    <code>FilePath</code> Casemix. Job tetap melaporkan <code>failed</code> dan message bila
+    <code>FilePath</code> tidak valid atau penulisan file gagal.
+  </div>
+
+  <h3>5.3 RegisterQuickSignUsers</h3>
+  <p><strong>Tujuan:</strong> mendaftarkan dokter yang sertifikatnya sudah aktif tetapi belum terdaftar
+  sebagai Quick Sign user.</p>
+
+  <h4>Filter kandidat</h4>
+  <table>
+    <tr><th>Kondisi</th><th>Nilai</th></tr>
+    <tr><td><code>TilakaRegistration.IsLatest</code></td><td><code>1</code></td></tr>
+    <tr><td><code>RelatedType</code></td><td><code>Paramedic</code></td></tr>
+    <tr><td><code>CertificateStatus</code></td><td><code>3</code> / Active</td></tr>
+    <tr><td><code>CertificateExpiryDate</code></td><td>null atau <code>&gt;= now</code></td></tr>
+    <tr><td><code>CertificateDataStatus</code></td><td>bukan <code>Revoke</code></td></tr>
+    <tr><td><code>RevokeStatus</code></td><td>bukan <code>Success</code></td></tr>
+    <tr><td><code>IsQuickSignUser</code></td><td><code>0</code> / false</td></tr>
+    <tr><td><code>TilakaName</code></td><td>tidak kosong</td></tr>
+    <tr><td><code>Paramedic.IsActive</code></td><td><code>1</code></td></tr>
+    <tr><td><code>Paramedic.IsUsingESignature</code></td><td><code>1</code></td></tr>
+    <tr><td><code>Paramedic.Email</code></td><td>tidak kosong</td></tr>
+  </table>
+
+  <h4>Alur per kandidat</h4>
+  <ol>
+    <li>Validasi email dokter.</li>
+    <li>Panggil <code>POST /addquicksignusers</code> dengan satu email.</li>
+    <li>Anggap sukses jika status <code>success</code> atau error mengandung
+      <code>already registered</code>.</li>
+    <li>Sukses: isi <code>IsQuickSignUser = true</code>, <code>QuickSignRegisteredDateTime</code>,
+      dan kosongkan <code>QuickSignLastErrorMessage</code>.</li>
+    <li>Gagal: isi <code>QuickSignLastErrorMessage</code>, tambah <code>failed</code>, dan message.</li>
+    <li>Lanjut ke kandidat berikutnya; satu kegagalan tidak menghentikan batch.</li>
+  </ol>
+
+  <h4>Response</h4>
+  <pre><code>{
+  "checked": 10,
+  "registered": 8,
+  "failed": 2,
+  "messages": [
+    "DR001: invalid email domain"
+  ]
+}</code></pre>
+
+  <div class="note">
+    Endpoint ini hanya mendaftarkan user. Endpoint ini tidak membuat template, tidak mengirim request
+    tanda tangan, dan tidak membuat PDF. <code>LastUpdateByUserID = TILAKA-REGISTER</code>.
+  </div>
+
+  <h3>5.4 Urutan dan jadwal job</h3>
+  <div class="flow">
+    <span class="step">ReconcilePending</span><span class="arrow">→</span>
+    <span class="step">RegisterQuickSignUsers</span><span class="arrow">→</span>
+    <span class="step">ReconcileSigning</span>
+  </div>
+
+  <table>
+    <tr><th>Job</th><th>Interval awal</th><th><code>max</code> awal</th><th>Catatan</th></tr>
+    <tr><td><code>ReconcilePending</code></td><td>10–15 menit</td><td>10–20</td><td>Dua panggilan API Tilaka per record.</td></tr>
+    <tr><td><code>RegisterQuickSignUsers</code></td><td>10–30 menit</td><td>10–20</td><td>Hanya kandidat aktif dan belum terdaftar.</td></tr>
+    <tr><td><code>ReconcileSigning</code></td><td>5–10 menit</td><td>10–20</td><td>Bisa mengunduh PDF; pastikan folder siap.</td></tr>
+  </table>
+
+  <div class="warn">
+    <strong>Job tidak boleh overlap.</strong> Gunakan satu instance scheduler atau distributed lock.
+    Access key disimpan di secret scheduler, bukan di source code. Jika volume tinggi, naikkan
+    <code>max</code> perlahan sambil memantau durasi job dan <code>WebServiceAPILog</code>.
+  </div>
+</section>
+
+<section id="status">
+  <h2>6. Matriks status dan kode</h2>
+
+  <h3>6.1 KYC (<code>data.status</code>)</h3>
+  <table>
+    <tr><th>Kode</th><th>Arti</th><th>Tindakan</th></tr>
+    <tr><td><code>S</code></td><td>Sukses KYC</td><td>Tunggu sertifikat</td></tr>
+    <tr><td><code>F</code></td><td>Gagal Dukcapil</td><td>Manual form / perbaiki data</td></tr>
+    <tr><td><code>E</code></td><td>Error Dukcapil</td><td>Coba lagi selama belum kedaluwarsa</td></tr>
+    <tr><td><code>B</code></td><td>Masih verifikasi</td><td>Tunggu</td></tr>
+    <tr><td><code>D</code></td><td>Sedang mengisi formulir</td><td>Lanjutkan webview</td></tr>
+  </table>
+
+  <h3>6.2 <code>reason_code</code></h3>
+  <table>
+    <tr><th>Kode</th><th>Arti</th></tr>
+    <tr><td>0</td><td>Sukses KYC</td></tr>
+    <tr><td>1</td><td>Gagal Dukcapil</td></tr>
+    <tr><td>2</td><td>Liveness gagal</td></tr>
+    <tr><td>3</td><td>Register ID kedaluwarsa</td></tr>
+  </table>
+
+  <h3>6.3 Sertifikat</h3>
+  <table>
+    <tr><th>Status</th><th>Arti</th><th>Tindakan</th></tr>
+    <tr><td>0</td><td>Tidak ada sertifikat / sudah revoke / expired</td><td>Daftar atau re-enroll</td></tr>
+    <tr><td>1</td><td>Dalam proses verifikator/validator</td><td>Tunggu</td></tr>
+    <tr><td>2</td><td>Terbit, perlu approval user</td><td>Webview aktivasi</td></tr>
+    <tr><td>3</td><td>Aktif</td><td>Siap signing</td></tr>
+    <tr><td>4</td><td>Ditolak final</td><td>Perbaiki data, daftar ulang</td></tr>
+  </table>
+
+  <h3>6.4 Signing per signer</h3>
+  <table>
+    <tr><th>Status</th><th>Arti</th><th>Tindakan</th></tr>
+    <tr><td><code>UNAUTHORIZED</code></td><td>Request berhasil, auth session belum ada</td><td>Buka auth URL</td></tr>
+    <tr><td><code>PROCESS</code></td><td>Sedang ditandatangani</td><td>Tunggu / cek status</td></tr>
+    <tr><td><code>DONE</code></td><td>Selesai</td><td>Unduh hasil</td></tr>
+    <tr><td><code>FAILED</code></td><td>Gagal saat proses</td><td>Cek error, ajukan ulang</td></tr>
+    <tr><td><code>DENIED</code></td><td>Gagal MFA 5x</td><td>User mencoba lagi</td></tr>
+    <tr><td><code>IDLE</code></td><td>Error jaringan/proxy/token</td><td>Cek koneksi, ulangi</td></tr>
+  </table>
+</section>
+
+<section id="keamanan">
+  <h2>7. Keamanan dan operasional</h2>
+  <table>
+    <tr><th>Area</th><th>Aturan</th></tr>
+    <tr><td>Callback</td><td>Verifikasi <code>x-validation-token</code> dengan raw body; timestamp dalam toleransi; selalu balas 200.</td></tr>
+    <tr><td>Rahasia</td><td>Channel secret dan password sertifikat hanya di <code>Web.config</code> server; tidak masuk source control/log.</td></tr>
+    <tr><td>Masking log</td><td>NIK (4 digit terakhir), email (huruf pertama + domain), base64, token.</td></tr>
+    <tr><td>Foto KTP</td><td>Disimpan di luar web root; disajikan lewat handler ber-<code>ProgramID</code>.</td></tr>
+    <tr><td>Dokumen bertanda tangan</td><td>Disimpan di <code>C:\Tilaka\Signed</code>; file Casemix dibaca dari lokasi yang sudah ada; keduanya disajikan lewat handler ber-<code>ProgramID</code>.</td></tr>
+    <tr><td>Backup</td><td><code>C:\Tilaka</code> + database + <code>tilaka-lite</code> (MinIO/MariaDB).</td></tr>
+    <tr><td>Retensi</td><td>Tentukan berapa lama log API, file KTP, dan salinan PDF disimpan; hapus sesuai kebijakan.</td></tr>
+    <tr><td>NTP</td><td>Wajib; selisih jam membuat HMAC dan timestamp ditolak.</td></tr>
+  </table>
+</section>
+
+<section id="troubleshooting">
+  <h2>8. Troubleshooting</h2>
+  <table>
+    <tr><th>Gejala</th><th>Penyebab umum</th><th>Solusi</th></tr>
+    <tr><td><code>name dan email harus dikirimkan</code></td><td>Channel Company tetapi <code>/generateUUID</code> tanpa parameter</td><td>Pastikan <code>TilakaChannelType=Company</code> dan kirim name+email</td></tr>
+    <tr><td><code>NIK sedang dalam proses pendaftaran/verifikasi</code></td><td>Masih ada request aktif</td><td>Gunakan Lanjutkan, jangan generate UUID baru</td></tr>
+    <tr><td>Callback ditolak <code>invalid-signature</code></td><td>Body diubah sebelum hash / secret salah</td><td>Hash raw body; cocokkan channel secret</td></tr>
+    <tr><td>Callback ditolak <code>timestamp-out-of-range</code></td><td>Jam server tidak sinkron</td><td>Aktifkan NTP; cek timezone</td></tr>
+    <tr><td><code>413 Request Entity Too Large</code></td><td>Foto KTP/base64 terlalu besar</td><td>Kompres; naikkan batas request server</td></tr>
+    <tr><td>Signer <code>UNAUTHORIZED</code> terus</td><td>Auth webview belum diselesaikan</td><td>Buka ulang URL auth; cek email OTP</td></tr>
+    <tr><td><code>User is not registered as QuickSign user</code></td><td>Belum onboarding</td><td>Panggil <code>/addquicksignusers</code></td></tr>
+    <tr><td><code>Invalid Base64 for template file</code></td><td>Template bukan PDF</td><td>Gunakan PDF asli, base64 tanpa header data URI</td></tr>
+    <tr><td>Presigned URL 403/expired</td><td>URL kedaluwarsa</td><td>Panggil <code>/getpresignurl</code></td></tr>
+    <tr><td>Status signing mundur</td><td>Callback/polling datang tidak berurutan</td><td>Terapkan aturan status final (DONE tidak bisa turun)</td></tr>
+    <tr><td>“Quick Sign belum dikonfigurasi”</td><td><code>TilakaLiteBaseUrl</code> kosong</td><td>Isi URL <code>tilaka-lite</code> di <code>Web.config</code></td></tr>
+    <tr><td>Tombol Daftarkan Quick Sign tidak muncul</td><td>Sertifikat belum <code>Aktif</code> atau sudah terdaftar</td><td>Aktifkan sertifikat / cek status Quick Sign</td></tr>
+    <tr><td>Template tidak bisa didaftarkan</td><td>Dokter belum Quick Sign user atau <code>TilakaName</code> kosong</td><td>Selesaikan onboarding Quick Sign lebih dulu</td></tr>
+    <tr><td>Process Signature ditolak</td><td>Tidak ada template default terdaftar atau <code>SignatureImage</code> kosong</td><td>Daftarkan template default; isi gambar tanda tangan dokter</td></tr>
+    <tr><td>Callback signing ditolak <code>callback-unsigned</code></td><td>Header <code>x-validation-token</code> tidak ada</td><td>Set <code>TilakaQuickSignAllowUnsignedCallback=true</code> atau pastikan token dikirim</td></tr>
+    <tr><td>Dua request aktif untuk file yang sama</td><td>Filtered unique index menolak</td><td>Tunggu request pertama final; retry setelah <code>Failed</code></td></tr>
+  </table>
+</section>
+
+<section id="golive">
+  <h2>9. Checklist go-live</h2>
+  <h3>Fase 1</h3>
+  <ul>
+    <li>SQL <code>TilakaRegistration</code> + kolom <code>Paramedic.NamaKTP</code> dijalankan; stored procedure diperbarui.</li>
+    <li>Key <code>Tilaka*</code> terisi; folder <code>C:\Tilaka</code> + ACL siap.</li>
+    <li>URL callback dan IP publik didaftarkan ke Tilaka.</li>
+    <li>Menu <code>01.23.01</code> aktif untuk user group.</li>
+    <li>Satu dokter uji menyelesaikan registrasi sampai <strong>Aktif</strong>.</li>
+    <li>Callback valid dan negatif (signature salah) teruji.</li>
+  </ul>
+  <h3>Fase 2</h3>
+  <ul>
+    <li>SQL <code>07.CREATE_TABLE_TilakaTemplateSignFile.sql</code> dan <code>08.INSERT_INTO_AppProgram_TilakaQuickSign.sql</code> dijalankan.</li>
+    <li>Kolom <code>TilakaQuickSignRequest.TemplateSignFileID</code> ada di database.</li>
+    <li>Menu <code>01.23.02</code>–<code>01.23.06</code> aktif untuk user group.</li>
+    <li>Folder <code>C:\Tilaka\TemplateSign</code> dan <code>C:\Tilaka\Signed</code> dibuat + ACL.</li>
+    <li>Data <code>TilakaCasemixFile</code> sudah tersedia dan dapat dibaca; kolom RegistrationNo/ParamedicID/FileName/FilePath terisi.</li>
+    <li><code>tilaka-lite</code> berjalan; MinIO dan MariaDB sehat; versi sesuai dukungan Tilaka.</li>
+    <li>Key <code>TilakaLite*</code> terisi; folder <code>C:\Tilaka\Signed</code> siap.</li>
+    <li>Dokter uji terdaftar sebagai Quick Sign user dan punya template yang sudah <code>IsRegistered = 1</code>.</li>
+    <li>Request sign satu signer berhasil sampai <code>DONE</code>.</li>
+    <li>Callback signing dan polling sama-sama teruji; status tidak mundur.</li>
+    <li>Salinan PDF tersimpan lokal dan dapat diunduh lewat handler.</li>
+    <li>Auth interval tampil benar (active/expired/not_activated).</li>
+    <li>Uji negatif: user tanpa sertifikat aktif, template belum ada, MFA gagal, URL kedaluwarsa.</li>
+  </ul>
+</section>
+
+<section id="glosarium">
+  <h2>10. Glosarium</h2>
+  <table>
+    <tr><th>Istilah</th><th>Arti</th></tr>
+    <tr><td>PSrE</td><td>Penyelenggara Sertifikasi Elektronik (Tilaka).</td></tr>
+    <tr><td>KYC</td><td>Know Your Customer: verifikasi identitas via Dukcapil dan liveness.</td></tr>
+    <tr><td>Dukcapil</td><td>Direktorat Jenderal Kependudukan dan Pencatatan Sipil; sumber data NIK.</td></tr>
+    <tr><td>Tilaka Name</td><td>Nama pengguna yang dibuat saat registrasi, dipakai untuk login dan signing.</td></tr>
+    <tr><td>mTLS</td><td>Mutual TLS: autentikasi dua arah dengan sertifikat klien.</td></tr>
+    <tr><td>HMAC</td><td>Hash berbasis kunci untuk membuktikan integritas dan keaslian payload.</td></tr>
+    <tr><td>Auth session</td><td>Sesi autentikasi Quick Sign setelah user menyelesaikan MFA; berlaku 30 hari.</td></tr>
+    <tr><td>Template</td><td>Contoh tanda tangan (gambar/gaya) yang terdaftar per user, diacu dengan <code>template_no</code>.</td></tr>
+    <tr><td>Presigned URL</td><td>URL sementara untuk mengunduh dokumen hasil dari object storage.</td></tr>
+    <tr><td><code>tilaka-lite</code></td><td>Layanan Quick Sign on-prem yang dijalankan dengan Docker.</td></tr>
+  </table>
+</section>
+
+<section id="konfirmasi-tilaka">
+  <h2>11. Checklist konfirmasi ke Tim Tilaka</h2>
+  <p>Daftar ini perlu dipastikan sebelum go-live. Item bertanda <span class="pill bad">Blocking</span>
+  menghentikan proses bila belum tersedia.</p>
+
+  <div class="note">
+    <strong>Legenda sumber:</strong>
+    <code>SP</code> = <em>PRD-10-002-Tilaka Sign Plus (Register &amp; Aktivasi Regular) v8.0</em>;
+    <code>RE</code> = <em>(4.) PRD-10-002-API Personal (Re-enroll Regular) v2.0</em>;
+    <code>QS</code> = <em>(3.) PRD-10-002-Quick Sign v2.0</em>;
+    <code>AI</code> = <em>PRD-QS-001 API Get List Auth Interval</em>.
+    <span class="muted">Komersial</span> berarti tidak diatur di PRD dan perlu konfirmasi bisnis/operasional.
+    Nomor halaman mengacu pada halaman file PDF, bukan nomor halaman cetak.
+  </div>
+
+  <h3>11.1 Channel dan kredensial</h3>
+  <table>
+    <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Dampak</th><th>Sumber</th></tr>
+    <tr><td>Jenis channel</td><td>Personal atau Company</td><td><span class="pill bad">Blocking</span> — menentukan parameter <code>/generateUUID</code></td><td><code>SP</code> hlm. 14–16</td></tr>
+    <tr><td>Channel ID + secret Sign Plus</td><td>Sandbox dan production</td><td><span class="pill bad">Blocking</span></td><td><code>SP</code> hlm. 11; <code>QS</code> hlm. 9–10</td></tr>
+    <tr><td>Channel ID + secret Quick Sign</td><td>Sama dengan Sign Plus atau terpisah</td><td><span class="pill bad">Blocking Fase 2</span></td><td><code>QS</code> hlm. 9–10</td></tr>
+    <tr><td>mTLS</td><td>Wajib/tidak; file sertifikat + password; atau diterminasi proxy</td><td><span class="pill bad">Blocking</span> bila wajib</td><td><code>SP</code> hlm. 10–11; <code>RE</code> hlm. 8</td></tr>
+    <tr><td>IP whitelist</td><td>IP publik server Avicenna; IP server untuk <code>tilaka-lite</code></td><td><span class="pill bad">Blocking</span></td><td><code>SP</code> hlm. 10–11; <code>QS</code> hlm. 9</td></tr>
+    <tr><td>Environment</td><td>Apakah sandbox dan production memakai channel berbeda</td><td>Konfigurasi</td><td><span class="muted">Komersial</span></td></tr>
+  </table>
+
+  <h3>11.2 Callback</h3>
+  <table>
+    <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Sumber</th></tr>
+    <tr><td>URL</td><td><code>/TilakaCallback/Registration</code>, <code>/TilakaCallback/CertificateStatus</code>, <code>/TilakaCallback/Signing</code></td><td><code>SP</code> hlm. 10, 34, 44; <code>QS</code> hlm. 28</td></tr>
+    <tr><td>Metode &amp; respons</td><td>POST JSON; cukup balas HTTP 200</td><td><code>SP</code> hlm. 35, 47; <code>QS</code> hlm. 30</td></tr>
+    <tr><td>HTTPS/TLS</td><td>Wajib HTTPS? Versi TLS minimum?</td><td><span class="muted">Komersial</span></td></tr>
+    <tr><td>IP asal</td><td>Daftar IP Tilaka (cloud) dan <code>tilaka-lite</code></td><td><code>SP</code> hlm. 10; <code>QS</code> hlm. 28</td></tr>
+    <tr><td>Token</td><td>Apakah <code>x-validation-token</code> selalu dikirim, termasuk Quick Sign</td><td><code>SP</code> hlm. 12–13; <code>QS</code> hlm. 28</td></tr>
+    <tr><td>Retry &amp; timeout</td><td>Jumlah retry, interval, dan batas waktu respons</td><td><span class="muted">Komersial</span></td></tr>
+    <tr><td>Urutan</td><td>Certificate Status bisa datang sebelum Registration?</td><td><code>SP</code> hlm. 34–36, 44–49</td></tr>
+    <tr><td>Tipe data</td><td><code>status</code> int/string; <code>message</code> string/objek</td><td><code>SP</code> hlm. 34–36, 68–73</td></tr>
+  </table>
+
+  <h3>11.3 Registrasi dan aktivasi</h3>
+  <table>
+    <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Sumber</th></tr>
+    <tr><td><code>date_expire</code></td><td>Maksimal 7 hari / 10080 menit; format <code>yyyy-MM-dd HH:mm</code>; zona waktu; nilai dari <code>TilakaRegistrationExpireMinutes</code></td><td><code>SP</code> hlm. 19–22</td></tr>
+    <tr><td>Consent</td><td>Teks lengkap wajib atau ringkasan + URL; batas 20 karakter <code>version</code>; rumus hash</td><td><code>SP</code> hlm. 20–22</td></tr>
+    <tr><td>NIK</td><td>Wajib 16 digit; aturan bila nama KTP berbeda dengan Dukcapil</td><td><code>SP</code> hlm. 18–22</td></tr>
+    <tr><td>Email OTP</td><td>Domain pengirim, whitelist, masa berlaku</td><td><code>SP</code> hlm. 28</td></tr>
+    <tr><td>Redirect webview</td><td>Apakah Tilaka menambahkan <code>request-id</code>/<code>tilaka-name</code>; nama parameter persis</td><td><code>SP</code> hlm. 27, 38, 81</td></tr>
+    <tr><td>Masa berlaku sertifikat</td><td>Durasi; kapan perlu re-enroll</td><td><code>SP</code> hlm. 68–79; <code>RE</code> hlm. 7</td></tr>
+    <tr><td>Auto-approve</td><td>Konfirmasi 9 hari</td><td><code>SP</code> hlm. 35, 39</td></tr>
+    <tr><td>Revoke</td><td>Daftar alasan; notifikasi ke kami</td><td><code>SP</code> hlm. 63–67</td></tr>
+    <tr><td><code>checkcertstatus</code></td><td>Bentuk <code>message</code> dan tipe <code>status</code></td><td><code>SP</code> hlm. 68–73</td></tr>
+    <tr><td><code>generateUUID</code></td><td>Apakah POST dengan body <code>{}</code> diterima</td><td><code>SP</code> hlm. 13–16</td></tr>
+    <tr><td>Path auth</td><td><code>/auth</code> atau <code>/auth/token</code></td><td><code>SP</code> hlm. 11; <code>RE</code> hlm. 8</td></tr>
+    <tr><td>Re-enroll</td><td>Kapan diizinkan; status sertifikat yang memblokir</td><td><code>RE</code> hlm. 7–13, 20–24; <code>SP</code> hlm. 74–79</td></tr>
+  </table>
+
+  <h3>11.4 Quick Sign (<code>tilaka-lite</code>)</h3>
+  <table>
+    <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Sumber</th></tr>
+    <tr><td>Instalasi</td><td>Siapa install Docker/<code>tilaka-lite</code>; versi image; lisensi; akses VM</td><td><code>QS</code> hlm. 7; <span class="muted">Komersial</span></td></tr>
+    <tr><td>Jaringan</td><td>Base URL, port, domain, sertifikat TLS</td><td><span class="muted">Komersial</span></td></tr>
+    <tr><td>Kredensial</td><td>Client id/secret; apakah <code>/auth</code> sama dengan cloud</td><td><code>QS</code> hlm. 9–10</td></tr>
+    <tr><td>Kuota</td><td>Penghitungan, reset, biaya, batas TPS</td><td><code>QS</code> hlm. 13; <span class="muted">Komersial</span></td></tr>
+    <tr><td><strong>Isi <code>template_file</code></strong></td><td>PDF bebas, wajib berisi gambar TTD, atau ada template resmi Tilaka</td><td><code>QS</code> hlm. 43–49</td></tr>
+    <tr><td>Template per user</td><td>Boleh dipakai banyak dokter atau satu per dokter</td><td><code>QS</code> hlm. 13, 43–49</td></tr>
+    <tr><td><code>template_number</code></td><td>Batas panjang/karakter; unik per user/global</td><td><code>QS</code> hlm. 43–49</td></tr>
+    <tr><td>Batas file</td><td>Ukuran PDF, jumlah halaman, signature per request, signer</td><td><code>QS</code> hlm. 11–16</td></tr>
+    <tr><td>Posisi TTD</td><td>Origin koordinat, satuan, apakah <code>width=1</code>/<code>height=1</code> diperbolehkan</td><td><code>QS</code> hlm. 15–16</td></tr>
+    <tr><td><code>signature_image</code></td><td>Format, ukuran, apakah harus sama dengan template</td><td><code>QS</code> hlm. 15–16</td></tr>
+    <tr><td><code>qr_option</code></td><td>Perilaku <code>QRONLY</code>/<code>QRCOMBINE</code></td><td><code>QS</code> hlm. 16</td></tr>
+    <tr><td>Auth session</td><td>30 hari; satu session per user; apa yang membatalkan</td><td><code>QS</code> hlm. 13</td></tr>
+    <tr><td>Callback Quick Sign</td><td><code>sign_info</code> selalu ada? token dikirim? retry?</td><td><code>QS</code> hlm. 28–31</td></tr>
+    <tr><td>Presigned URL</td><td>Masa berlaku; perpanjangan; host</td><td><code>QS</code> hlm. 37–38</td></tr>
+    <tr><td>Multi-signer</td><td><code>template_no</code> untuk semua signer atau per signer</td><td><code>QS</code> hlm. 13–16</td></tr>
+    <tr><td>Sandbox</td><td>Tersedia atau harus on-prem; akun/NIK uji</td><td><span class="muted">Komersial</span></td></tr>
+  </table>
+
+  <h3>11.5 Legal, privasi, dan operasional</h3>
+  <table>
+    <tr><th>Item</th><th>Yang perlu dipastikan</th><th>Sumber</th></tr>
+    <tr><td>PKS/DPA</td><td>Peran controller/processor; lokasi data</td><td><span class="muted">Komersial</span></td></tr>
+    <tr><td>Retensi</td><td>KTP, selfie, dokumen, dan log</td><td><span class="muted">Komersial</span></td></tr>
+    <tr><td>CPS/PSrE</td><td>Kebijakan sertifikat dan teks persetujuan resmi</td><td><code>SP</code> hlm. 8; <span class="muted">Komersial</span></td></tr>
+    <tr><td>Audit</td><td>Akses serial number dan riwayat penerbitan/revoke</td><td><code>SP</code> hlm. 68–73</td></tr>
+    <tr><td>Insiden</td><td>Prosedur notifikasi kebocoran/penyalahgunaan</td><td><span class="muted">Komersial</span></td></tr>
+    <tr><td>Dukungan</td><td>Kanal eskalasi, jam dukungan, kontak teknis, SLA</td><td><span class="muted">Komersial</span></td></tr>
+    <tr><td>Rate limit</td><td>Batas request untuk cloud dan lite</td><td><code>QS</code> hlm. 7; <span class="muted">Komersial</span></td></tr>
+    <tr><td>Versi API</td><td>Kebijakan perubahan/deprecation</td><td><span class="muted">Komersial</span></td></tr>
+  </table>
+
+  <h3>11.6 Asumsi implementasi yang perlu dikonfirmasi</h3>
+  <ol>
+    <li><code>POST /auth</code> memakai <code>application/x-www-form-urlencoded</code>. <span class="muted">(<code>SP</code> hlm. 11)</span></li>
+    <li><code>checkcertstatus</code> mengembalikan <code>message</code> objek dan <code>status</code> int/string. <span class="muted">(<code>SP</code> hlm. 68–73)</span></li>
+    <li>Callback Registration memakai key <code>RegisterID</code> (huruf besar). <span class="muted">(<code>SP</code> hlm. 44–47)</span></li>
+    <li><code>requestquicksign</code> menerima <code>signature_image</code> base64 tanpa prefix <code>data:</code>. <span class="muted">(<code>QS</code> hlm. 15–16)</span></li>
+    <li>Upload Quick Sign memakai field name <code>file</code>. <span class="muted">(<code>QS</code> hlm. 11–12)</span></li>
+    <li>Posisi <code>1/1/1/1/1</code> diterima. <span class="muted">(<code>QS</code> hlm. 15–16)</span></li>
+    <li>Satu signer (DPJP) per request. <span class="muted">(<code>QS</code> hlm. 13–16)</span></li>
+    <li>Pola <code>TTD-{ParamedicID}-{XX}</code> diterima. <span class="muted">(<code>QS</code> hlm. 43–49)</span></li>
+    <li>Callback signing boleh tanpa <code>x-validation-token</code> bila flag diaktifkan. <span class="muted">(<code>QS</code> hlm. 28; <code>SP</code> hlm. 12–13)</span></li>
+    <li><code>tilaka-lite</code> memakai channel/secret yang sama dengan cloud. <span class="muted">(<code>QS</code> hlm. 9–10)</span></li>
+  </ol>
+
+  <h3>11.7 Prioritas</h3>
+  <ul>
+    <li><span class="pill bad">Blocking Fase 1</span> jenis channel, channel id/secret, mTLS, IP whitelist, URL callback, TnC, path auth, format <code>checkcertstatus</code>.</li>
+    <li><span class="pill warn">Blocking Fase 2</span> instalasi <code>tilaka-lite</code>, kredensial Quick Sign, isi template, batas file, posisi TTD, callback signing.</li>
+    <li><span class="pill info">Bisa menyusul</span> SLA, retensi, audit, rate limit, kebijakan versi API.</li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  Dokumen internal Avicenna · Tilaka E-Signature · diperbarui 7 Desember 2026
+</footer>
+
+</body>
+</html>

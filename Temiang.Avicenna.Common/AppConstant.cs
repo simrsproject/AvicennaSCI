@@ -1172,6 +1172,20 @@ namespace Temiang.Avicenna.Common
             public const string AmbulanceRealization = "17.02";
             public const string Vehicle = "17.10.01";
             public const string Driver = "17.10.02";
+
+            //ADMEDIKA
+            public const string AdmedikaEligibility = "01.21.01";
+            public const string AdmedikaDischargeOp = "01.21.02";
+            public const string AdmedikaDischargeIp = "01.21.03";
+            public const string AdmedikaEdocs = "01.21.04";
+
+            // Tilaka
+            public const string TilakaRegistration = "01.23.01";
+            public const string TilakaCasemixFile = "01.23.02";
+            public const string TilakaSigning = "01.23.03";
+            public const string TilakaQuickSignUser = "01.23.04";
+            public const string TilakaTemplateSignFile = "01.23.05";
+            public const string TilakaAuthInterval = "01.23.06";
         }
 
         public class Report
@@ -1565,6 +1579,9 @@ namespace Temiang.Avicenna.Common
 
             //0003994 daniel
             public const string TemplatePpaNotes = "SLP.10.0009";
+
+            public const string AdmedikaPrintLOA = "XML.01.2101";
+            public const string AdmedikaPrintLOC = "XML.01.2102";
         }
 
         public class Message
