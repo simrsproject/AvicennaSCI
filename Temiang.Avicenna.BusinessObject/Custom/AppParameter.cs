@@ -1298,7 +1298,8 @@ namespace Temiang.Avicenna.BusinessObject
             IsUsingSuggestion,
 
             IsAllowZeroNewPriceForTariff,
-            IsPurchaseRequestUsageHistoryMedicalUsingItemUnit
+            IsPurchaseRequestUsageHistoryMedicalUsingItemUnit,
+            SSRSServerReportTimeout
         }
 
         public class DefaultRecordValue
@@ -2551,6 +2552,7 @@ namespace Temiang.Avicenna.BusinessObject
             public const string IsCallQueueingListEmrV2 = "Is Call Queueing V2 in EMR List? (Yes/No)|No;RSI:Yes| |False";
             public const string IsDirectButtonBetweenKioskVersion = "Is Direct Button Between Kiosk Version? (Yes/No)|No;RSI:Yes| |False";
             public const string IsUsingSuggestion = "Is Using Suggestion? (Yes/No)|No;RSI:Yes| |False";
+            public const string SSRSServerReportTimeout = "SSRS Server Report Timeout (Second)|1200| |false";
         }
 
         public static AppParameter GetParameter(ParameterItem parameterItem)
