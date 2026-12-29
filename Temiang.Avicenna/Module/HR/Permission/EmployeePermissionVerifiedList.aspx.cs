@@ -88,8 +88,8 @@ namespace Temiang.Avicenna.Module.HR.Permission
                 if (!ValidateSearch(isEmptyFilter, "Employee Permission Verification")) return null;
 
                 var query = new EmployeePermissionQuery("a");
-                var supervisor = new VwEmployeeTableQuery("b");
-                var personal = new VwEmployeeTableQuery("c");
+                var supervisor = new VwEmployeeLookupQuery("b");
+                var personal = new VwEmployeeLookupQuery("c");
                 var type = new AppStandardReferenceItemQuery("d");
                 var usr = new AppUserQuery("e");
 
@@ -106,24 +106,17 @@ namespace Temiang.Avicenna.Module.HR.Permission
                 query.Select(
                         query.PermissionID,
                         query.PermissionDate,
-                        query.SupervisorID,
                         supervisor.EmployeeName.As("SupervisorName"),
-                        query.PersonID,
                         personal.EmployeeNumber,
                         personal.EmployeeName,
-                        query.SRPermissionType,
                         type.ItemName.As("PermissionTypeName"),
                         query.PermissionDateFrom,
                         query.PermissionDateTo,
                         query.Notes,
                         query.IsApproved,
-                        query.IsVoid,
                         query.IsVerified,
                         query.VerifiedDateTime,
-                        usr.UserName.As("VerifiedBy"),
-                        query.LastUpdateDateTime,
-                        query.LastUpdateByUserID,
-                        "<'EmployeePermissionDetail.aspx?md=view&id=' + CAST(a.PermissionID AS VARCHAR) + '&" + Request.QueryString + "' AS TxUrl>"
+                        usr.UserName.As("VerifiedBy")
                         );
 
                 if (!txtFromPermissionDate.SelectedDate.ToString().Trim().Equals(string.Empty))
@@ -152,8 +145,8 @@ namespace Temiang.Avicenna.Module.HR.Permission
                 if (!ValidateSearch(isEmptyFilter, "Employee Permission Verification")) return null;
 
                 var query = new EmployeePermissionQuery("a");
-                var supervisor = new VwEmployeeTableQuery("b");
-                var personal = new VwEmployeeTableQuery("c");
+                var supervisor = new VwEmployeeLookupQuery("b");
+                var personal = new VwEmployeeLookupQuery("c");
                 var type = new AppStandardReferenceItemQuery("d");
                 var usr = new AppUserQuery("e");
 
@@ -170,24 +163,17 @@ namespace Temiang.Avicenna.Module.HR.Permission
                 query.Select(
                         query.PermissionID,
                         query.PermissionDate,
-                        query.SupervisorID,
                         supervisor.EmployeeName.As("SupervisorName"),
-                        query.PersonID,
                         personal.EmployeeNumber,
                         personal.EmployeeName,
-                        query.SRPermissionType,
                         type.ItemName.As("PermissionTypeName"),
                         query.PermissionDateFrom,
                         query.PermissionDateTo,
                         query.Notes,
                         query.IsApproved,
-                        query.IsVoid,
                         query.IsVerified,
                         query.VerifiedDateTime,
-                        usr.UserName.As("VerifiedBy"),
-                        query.LastUpdateDateTime,
-                        query.LastUpdateByUserID,
-                        "<'EmployeePermissionDetail.aspx?md=view&id=' + CAST(a.PermissionID AS VARCHAR) + '&" + Request.QueryString + "' AS TxUrl>"
+                        usr.UserName.As("VerifiedBy")
                         );
 
                 if (!txtFromPermissionDate.SelectedDate.ToString().Trim().Equals(string.Empty))
@@ -219,7 +205,7 @@ namespace Temiang.Avicenna.Module.HR.Permission
         protected void cboPersonID_ItemsRequested(object o, RadComboBoxItemsRequestedEventArgs e)
         {
             string searchTextContain = string.Format("%{0}%", e.Text);
-            var query = new VwEmployeeTableQuery();
+            var query = new VwEmployeeLookupQuery();
             query.es.Top = 20;
             query.Select
                 (
@@ -250,8 +236,8 @@ namespace Temiang.Avicenna.Module.HR.Permission
         protected void cboSupervisorID_ItemsRequested(object o, RadComboBoxItemsRequestedEventArgs e)
         {
             string searchTextContain = string.Format("%{0}%", e.Text);
-            var query = new VwEmployeeTableQuery("a");
-            var view = new VwEmployeeTableQuery("b");
+            var query = new VwEmployeeLookupQuery("a");
+            var view = new VwEmployeeLookupQuery("b");
             query.InnerJoin(view).On(query.PersonID == view.SupervisorId);
             query.es.Top = 20;
             query.es.Distinct = true;
@@ -300,8 +286,8 @@ namespace Temiang.Avicenna.Module.HR.Permission
         {
             if (ctl.ID.ToLower().Equals(cboSupervisorID.ID.ToLower()) && value != null)
             {
-                var query = new VwEmployeeTableQuery("a");
-                var view = new VwEmployeeTableQuery("b");
+                var query = new VwEmployeeLookupQuery("a");
+                var view = new VwEmployeeLookupQuery("b");
                 query.InnerJoin(view).On(query.PersonID == view.SupervisorId);
                 query.es.Top = 1;
                 query.es.Distinct = true;
