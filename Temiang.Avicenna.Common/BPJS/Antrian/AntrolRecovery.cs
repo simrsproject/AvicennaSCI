@@ -29,6 +29,7 @@ public static partial class AntrolTaskQueueService
         public string Message;
         internal string Stage;
         internal bool Sending;
+        internal bool ReconcileOnly;
     }
 
     // Only controlled messages may reach ASMX. Service exceptions can contain request details.
@@ -50,6 +51,7 @@ public static partial class AntrolTaskQueueService
     {
         public int Id;
         public long Time;
+        public long? OriginalTime;
         public long Started;
         public string Status;
         public bool Confirmed;
@@ -150,6 +152,7 @@ public static partial class AntrolTaskQueueService
               AND p.EventMs/1000<q.EventMs/1000
               AND a.PostAttempted=0 AND a.Outcome='Review' AND a.PreviousStatus='Review'
               AND a.Detail=q.Detail AND (q.Detail=CASE WHEN q.TaskId=2 THEN @arrival ELSE @gap END
+                OR (q.TaskId=2 AND q.Detail=@arrivalGap)
                 OR (q.TaskId=4 AND q.Detail LIKE @clinicalGap AND EXISTS (
                     SELECT 1 FROM dbo.BpjsAntrolTaskQueue f WHERE f.Booking=q.Booking
                       AND f.TaskId=7 AND f.Status='Pending' AND f.Attempts=0)))
@@ -168,10 +171,22 @@ public static partial class AntrolTaskQueueService
               AND a.Detail=q.Detail AND q.Detail=@blocked
               AND NOT EXISTS (SELECT 1 FROM dbo.BpjsAntrolRecoveryAudit x
                   WHERE x.Booking=q.Booking AND (x.TaskId>5 OR x.Outcome='Sending')))
+            , work AS (
+                SELECT Booking,TaskId,FirstEvent,0 AS ReconcileOnly FROM eligible
+                UNION ALL
+                SELECT q.Booking,q.TaskId,q.EventMs,1
+                FROM dbo.BpjsAntrolTaskQueue q
+                JOIN dbo.BpjsAntrolRecoveryAudit a ON a.Booking=q.Booking AND a.TaskId=q.TaskId AND a.EventMs=q.EventMs
+                WHERE q.EventMs>=@start AND q.EventMs<@end AND q.TaskId=2 AND q.Status='Review'
+                  AND a.PostAttempted=1 AND a.Outcome='Review' AND a.Detail=q.Detail
+                  AND q.Detail LIKE '%TaskId sebelumnya belum terkirim%'
+                  AND NOT EXISTS (SELECT 1 FROM dbo.BpjsAntrolRecoveryAudit x
+                      WHERE x.Booking=q.Booking AND x.Outcome='Sending')
+            )
             SELECT TOP (@size) e.Booking,e.TaskId,
                 SUM(CASE WHEN q.DueUtc<=@now THEN 1 ELSE 0 END) OVER(),
-                SUM(CASE WHEN q.DueUtc>@now THEN 1 ELSE 0 END) OVER()
-            FROM eligible e JOIN dbo.BpjsAntrolTaskQueue q ON q.Booking=e.Booking AND q.TaskId=e.TaskId
+                SUM(CASE WHEN q.DueUtc>@now THEN 1 ELSE 0 END) OVER(),e.ReconcileOnly
+            FROM work e JOIN dbo.BpjsAntrolTaskQueue q ON q.Booking=e.Booking AND q.TaskId=e.TaskId
             ORDER BY q.DueUtc,CASE WHEN e.TaskId=5 THEN 0 ELSE 1 END,e.FirstEvent,e.Booking", db))
         {
             cmd.Parameters.AddWithValue("@start", new DateTimeOffset(start, TimeSpan.FromHours(7)).ToUnixTimeMilliseconds());
@@ -180,6 +195,7 @@ public static partial class AntrolTaskQueueService
             cmd.Parameters.AddWithValue("@gap", BlockedAdmission);
             cmd.Parameters.AddWithValue("@clinicalGap", PreviousClinicalGap + "%");
             cmd.Parameters.AddWithValue("@arrival", BlockedArrival);
+            cmd.Parameters.AddWithValue("@arrivalGap", PreviousArrivalGap);
             cmd.Parameters.AddWithValue("@blocked", BlockedTaskFive);
             report.Remaining = 0;
             report.Deferred = 0;
@@ -189,7 +205,8 @@ public static partial class AntrolTaskQueueService
                     report.Remaining = reader.GetInt32(2);
                     report.Deferred = reader.GetInt32(3);
                     if (items.Count >= report.Remaining) break;
-                    items.Add(new RecoveryItem { Booking = reader.GetString(0), TaskId = reader.GetInt32(1), Status = "Candidate" });
+                    items.Add(new RecoveryItem { Booking = reader.GetString(0), TaskId = reader.GetInt32(1), Status = "Candidate",
+                        ReconcileOnly = reader.GetInt32(4) == 1, Message = reader.GetInt32(4) == 1 ? "Rekonsiliasi saja, tanpa pengiriman." : null });
                 }
         }
         return items;
@@ -229,6 +246,8 @@ public static partial class AntrolTaskQueueService
         }
         else if (exists) return MatchesEvent(booking, task, time, history) ? "Sent" : "Review";
         if (history.Any(x => x.Taskid > task)) return "Review";
+        if (task == 2 && history.Any(x => x.Taskid == 1 && !EarlierOnServiceDay(x.Wakturs, time)))
+            return "Review";
         if (task == 7 && history.Any(x => x.Taskid == 6 && !EarlierOnServiceDay(x.Wakturs, time)))
             return "Review";
         if (task != 1 && !history.Any(x => x.Taskid == task - 1)
@@ -240,6 +259,38 @@ public static partial class AntrolTaskQueueService
     private const string PreviousClinicalGap = "Periksa waktu dan prasyarat Task 3 di BPJS (";
     private const string BlockedAdmission = "Periksa riwayat Task 3 dan status booking BPJS (Belum dilayani).";
     private const string BlockedArrival = "Periksa riwayat Task 1 dan status booking BPJS (Belum dilayani).";
+    private const string PreviousArrivalGap = "Periksa waktu dan prasyarat Task 1 di BPJS (Belum dilayani).";
+
+    private static bool ValidArrivalEvidence(string booking, long arrival, long service, List<HistoryRow> history)
+    {
+        return arrival > 0 && arrival / 1000 < service / 1000 && RecoveryDate(arrival) == RecoveryDate(service)
+            && history != null && history.Count > 0 && history.All(x => x != null && x.Kodebooking == booking
+                && x.Taskid == 1 && EarlierOnServiceDay(x.Wakturs, arrival));
+    }
+
+    private static long FindArrivalEvidence(SqlConnection db, string booking, long service, List<HistoryRow> history)
+    {
+        var day = RecoveryDate(service);
+        using (var cmd = new SqlCommand(@"SELECT UrlAddress,Params FROM dbo.WebServiceAPILog
+            WHERE DateRequest>=@day AND DateRequest<DATEADD(day,1,@day)
+              AND UrlAddress IN ('SelfChechkIn','RegistrationDetail')
+              AND Params LIKE @filter AND Response LIKE '%Dicatat ke queue Antrol%'
+            ORDER BY CASE WHEN UrlAddress='SelfChechkIn' THEN 0 ELSE 1 END,DateRequest,ID", db))
+        {
+            cmd.Parameters.AddWithValue("@day", day);
+            cmd.Parameters.AddWithValue("@filter", "%" + booking + "%");
+            using (var reader = cmd.ExecuteReader())
+                while (reader.Read())
+                {
+                    ListRequest request;
+                    try { request = Newtonsoft.Json.JsonConvert.DeserializeObject<ListRequest>(reader.GetString(1)); }
+                    catch (Newtonsoft.Json.JsonException) { continue; }
+                    if (request == null || request.Kodebooking != booking || request.Taskid != 1) continue;
+                    if (ValidArrivalEvidence(booking, request.Waktu, service, history)) return request.Waktu;
+                }
+        }
+        return 0;
+    }
 
     private static bool CanPostRecovery(string status, int task)
     {
@@ -259,7 +310,8 @@ public static partial class AntrolTaskQueueService
                 tasks.Add(new RecoveryTask { Id = reader.GetInt32(0), Time = reader.GetInt64(1),
                     Status = reader.GetString(2), Confirmed = !reader.IsDBNull(5),
                     Started = reader.IsDBNull(4) ? 0 : reader.GetInt64(4),
-                    PreviousGap = reader.GetInt32(0) == 4 && reader[3].ToString().StartsWith(PreviousClinicalGap, StringComparison.Ordinal)
+                    PreviousGap = (reader.GetInt32(0) == 2 && reader[3] as string == PreviousArrivalGap)
+                        || (reader.GetInt32(0) == 4 && reader[3].ToString().StartsWith(PreviousClinicalGap, StringComparison.Ordinal))
                         ? reader[3].ToString() : null,
                     Resume = (reader.GetInt32(0) == 4 && reader[3] as string == BlockedAdmission)
                         || (reader.GetInt32(0) == 2 && reader[3] as string == BlockedArrival) });
@@ -268,6 +320,36 @@ public static partial class AntrolTaskQueueService
         if (target == null || target.Status != "Review") throw new RecoveryIssue("Status queue berubah.");
         if (target.PreviousGap != null) target.Resume = true;
         var day = RecoveryDate(target.Time);
+        if (item.ReconcileOnly)
+        {
+            item.Stage = "Rekonsiliasi tanpa pengiriman";
+            var recorded = ReadHistory(item.Booking);
+            var pending = tasks.Where(t => t.Id == 2 || (t.Id > 2 && t.Status == "Pending")).ToList();
+            if (recorded.Any(x => x.Taskid == 99) || !recorded.Any(x => x.Taskid == 1)
+                || recorded.Any(x => x.Taskid == 1 && !EarlierOnServiceDay(x.Wakturs, target.Time))
+                || pending.Any(t => RecoveryDate(t.Time) != day || !MatchesEvent(item.Booking, t.Id, t.Time, recorded)))
+                throw new RecoveryIssue("Riwayat BPJS belum lengkap atau berbeda dari queue.");
+            // Preserve the original failed POST audit. A history match is not a new RS acknowledgement.
+            using (var tx = db.BeginTransaction())
+            {
+                foreach (var row in pending)
+                using (var cmd = Command(db, @"UPDATE dbo.BpjsAntrolTaskQueue
+                    SET Status='Sent',Detail=N'Rekonsiliasi dari riwayat BPJS tanpa pengiriman ulang'
+                    WHERE Booking=@b AND TaskId=@t AND Status=@old AND EventMs=@time
+                      AND NOT EXISTS (SELECT 1 FROM dbo.BpjsAntrolRecoveryAudit WHERE Booking=@b AND Outcome='Sending')",
+                    item.Booking, row.Id))
+                {
+                    cmd.Transaction = tx;
+                    cmd.Parameters.AddWithValue("@old", row.Status);
+                    cmd.Parameters.AddWithValue("@time", row.Time);
+                    if (cmd.ExecuteNonQuery() != 1) throw new RecoveryIssue("Status queue berubah.");
+                }
+                tx.Commit();
+            }
+            item.Status = "Sent";
+            item.Message = "Rekonsiliasi dari riwayat BPJS tanpa pengiriman ulang.";
+            return;
+        }
         item.Stage = "Pengecekan detail booking BPJS";
         var registration = new Service().GetAntreanPerKodeBooking(item.Booking);
         if (registration?.Metadata?.IsAntrolValid != true && registration?.Metadata?.Code != "204")
@@ -290,12 +372,31 @@ public static partial class AntrolTaskQueueService
 
         var ids = history.Select(x => x.Taskid).ToList();
         var pharmacyStarted = target.Id >= 4 && ids.Contains(6);
-        if (target.PreviousGap != null && !pharmacyStarted)
+        if (target.Id == 4 && target.PreviousGap != null && !pharmacyStarted)
         {
             RecordResult(db, item, target, "Review", "Task 6 belum terkonfirmasi. Periksa riwayat Task 3 dan 4 di BPJS.", false, false);
             return;
         }
         var first = target.Id - 1;
+        if (target.Id == 2 && !ids.Contains(2))
+        {
+            var arrival = tasks.SingleOrDefault(t => t.Id == 1);
+            if (arrival != null && arrival.Status == "Sent" && !arrival.Confirmed && ids.All(id => id == 1)
+                && CanPostRecovery(match.Status, 2) && RecoveryDate(arrival.Time) == day
+                && !ValidArrivalEvidence(item.Booking, arrival.Time, target.Time, history))
+            {
+                item.Stage = "Verifikasi log Task 1 RS";
+                var alternative = FindArrivalEvidence(db, item.Booking, target.Time, history);
+                if (alternative == 0)
+                {
+                    RecordResult(db, item, target, "Review",
+                        "Tidak ada log Task 1 RS setelah Task 1 BPJS dan sebelum Task 2.", false, false);
+                    return;
+                }
+                arrival.OriginalTime = arrival.Time;
+                arrival.Time = alternative;
+            }
+        }
         var existingTwo = target.Id == 4 && tasks.RemoveAll(t => t.Id == 2) > 0;
         if (!pharmacyStarted && target.Id == 4 && target.Resume && !existingTwo && history.Any(x => x.Taskid == 2))
         {
@@ -413,10 +514,10 @@ public static partial class AntrolTaskQueueService
                       WHERE Booking=@b AND TaskId=@t AND EventMs=@time AND (@t IN (2,4) OR Attempts=0) AND Detail=@blocked);"
             : @"INSERT dbo.BpjsAntrolRecoveryAudit
                 (Booking,TaskId,EventMs,PreviousStatus,PreviousDetail,PostAttempted,Outcome,Detail,FinishedUtc)
-                SELECT Booking,TaskId,EventMs,Status,Detail,@post,CASE WHEN @post=1 THEN 'Sending' ELSE @status END,
+                SELECT Booking,TaskId,@time,Status,Detail,@post,CASE WHEN @post=1 THEN 'Sending' ELSE @status END,
                     LEFT(@detail,500),CASE WHEN @post=0 THEN SYSUTCDATETIME() END
                 FROM dbo.BpjsAntrolTaskQueue WITH (UPDLOCK,HOLDLOCK)
-                WHERE Booking=@b AND TaskId=@t AND EventMs=@time AND Status=@old;";
+                WHERE Booking=@b AND TaskId=@t AND EventMs=@original AND Status=@old;";
         if (task.AddCheckIn && !complete)
             audit = @"INSERT dbo.BpjsAntrolTaskQueue(Booking,TaskId,EventMs,StartedMs)
                 SELECT @b,2,@time,@time WHERE NOT EXISTS (SELECT 1 FROM dbo.BpjsAntrolTaskQueue
@@ -427,11 +528,12 @@ public static partial class AntrolTaskQueueService
             IF @@ROWCOUNT<>1 THROW 50001,'Data audit berubah.',1;
             UPDATE dbo.BpjsAntrolTaskQueue SET Status=@status, Detail=LEFT(@detail,500), Attempts=Attempts+@post"
             + (confirmed ? ", RsConfirmedUtc=SYSUTCDATETIME()" : "") + @"
-            WHERE Booking=@b AND TaskId=@t AND EventMs=@time AND Status=@old;
+            WHERE Booking=@b AND TaskId=@t AND EventMs=@original AND Status=@old;
             IF @@ROWCOUNT<>1 THROW 50001,'Data queue berubah.',1;", item.Booking, task.Id))
         {
             cmd.Transaction = tx;
             cmd.Parameters.AddWithValue("@time", task.Time);
+            cmd.Parameters.AddWithValue("@original", task.OriginalTime ?? task.Time);
             cmd.Parameters.AddWithValue("@old", task.Status);
             cmd.Parameters.AddWithValue("@blocked", task.PreviousGap ?? (task.Resume
                 ? (task.Id == 2 ? BlockedArrival : BlockedAdmission) : BlockedTaskFive));
