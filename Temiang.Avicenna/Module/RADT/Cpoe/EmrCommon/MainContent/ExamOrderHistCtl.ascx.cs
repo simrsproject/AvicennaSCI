@@ -830,21 +830,30 @@ namespace Temiang.Avicenna.Module.RADT.Emr.MainContent
                                     {
                                         var allResultMarkup = new List<string>();
                                         var dicomValueLists = new List<string>();
+                                        var elvaUrls = new List<string>();
 
-                                        foreach (var detail in table.AsEnumerable().Where(t => t.Field<string>("TransactionNo") == orderItem["TransactionNo"].ToString() && t.Field<bool>("IsCorrection") == false || t.Field<bool>("IsVoid") == false && t.Field<bool>("IsOrderRealization") == true || t.Field<bool>("IsApprove") == true))
+                                        var detailRows = table.AsEnumerable().Where(t =>
+                                            t.Field<string>("TransactionNo") == orderItem["TransactionNo"].ToString()
+                                            && (t.Field<bool?>("IsCorrection") == false
+                                                || (t.Field<bool?>("IsVoid") == false && t.Field<bool?>("IsOrderRealization") == true)
+                                                || t.Field<bool?>("IsApprove") == true));
+
+                                        foreach (var detail in detailRows)
                                         {
-                                            if (!string.IsNullOrEmpty(detail.Field<string>("TransactionNo")) && !string.IsNullOrEmpty(detail.Field<string>("SequenceNo")))
+                                            string detailTransactionNo = detail.Field<string>("TransactionNo");
+                                            string detailSequenceNo = detail.Field<string>("SequenceNo");
+
+                                            if (!string.IsNullOrEmpty(detailTransactionNo) && !string.IsNullOrEmpty(detailSequenceNo))
                                             {
                                                 var svc = new Common.Worklist.RSBK.Service();
-                                                string combinedString = $"{detail.Field<string>("TransactionNo")}{detail.Field<string>("SequenceNo").Substring(1)}"; //co:JO240424-00003 + 001 > JO240424-00003 01 > JO240424-0000301
+                                                string combinedString = $"{detailTransactionNo}{detailSequenceNo.Substring(1)}"; //co:JO240424-00003 + 001 > JO240424-00003 01 > JO240424-0000301
                                                 var dataOrder = new Common.Worklist.RSBK.DataExamOrder { accession_number = combinedString };
                                                 string responseOrder = svc.GetUrllink(dataOrder);
 
                                                 if (responseOrder == null) continue;
 
                                                 var tci = new TransChargesItem();
-                                                tci.LoadByPrimaryKey(detail["TransactionNo"].ToString(),
-                                                    detail["SequenceNo"].ToString());
+                                                tci.LoadByPrimaryKey(detailTransactionNo, detailSequenceNo);
                                                 tci.CommunicationID = responseOrder;
                                                 tci.Save();
 
@@ -852,6 +861,7 @@ namespace Temiang.Avicenna.Module.RADT.Emr.MainContent
 
                                                 var Elvalink = ConfigurationManager.AppSettings["DcomUrlLocation"];
                                                 var CombineValue = Elvalink + responseOrder;
+                                                elvaUrls.Add(CombineValue);
 
                                                 var resultMarkup = new StringBuilder();
                                                 var dataReport = new Common.Worklist.RSBK.DataExamReport { accession_number = combinedString };
@@ -885,8 +895,12 @@ namespace Temiang.Avicenna.Module.RADT.Emr.MainContent
                                                     resultMarkup.AppendLine("</table> <br>");
                                                 }
                                                 allResultMarkup.Add(resultMarkup.ToString());
-                                                row["DcomUrlLocation"] = CombineValue;
                                             }
+                                        }
+
+                                        if (elvaUrls.Any())
+                                        {
+                                            row["DcomUrlLocation"] = string.Join(";", elvaUrls.Distinct());
                                             row["IsResultAvailable"] = "1";
                                         }
 

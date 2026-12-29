@@ -13,6 +13,7 @@ using Telerik.Windows.Documents.Fixed.Model.Editing;
 using Telerik.Windows.Documents.Fixed.Model;
 using Temiang.Avicenna.BusinessObject;
 using Temiang.Avicenna.Common;
+using Temiang.Avicenna.Common.Tilaka;
 using Temiang.Dal.DynamicQuery;
 using Temiang.Dal.Interfaces;
 using Telerik.Windows.Documents.Fixed.FormatProviders.Pdf;
@@ -3103,7 +3104,28 @@ namespace Temiang.Avicenna.Module.RADT.Bpjs
                 provider.Export(document, output);
             }
 
+            RegisterMergedCasemixFileToTilaka(reg, exportedDocument);
+
             //Helper.DownloadFile(Response, exportedDocument);
+        }
+
+        private void RegisterMergedCasemixFileToTilaka(Registration reg, string exportedDocument)
+        {
+            if (reg == null || string.IsNullOrWhiteSpace(exportedDocument)) return;
+
+            var registrar = new TilakaMergedCasemixFileRegistrar(
+                new TilakaCasemixFileRepository(),
+                new TilakaConfig().ChannelId);
+
+            registrar.Register(new TilakaMergedCasemixFileRegistration
+            {
+                RegistrationNo = reg.RegistrationNo,
+                ParamedicID = reg.ParamedicID,
+                FileName = Path.GetFileName(exportedDocument),
+                FilePath = exportedDocument,
+                DocumentType = "Merged",
+                UserID = AppSession.UserLogin.UserID
+            });
         }
     }
 }

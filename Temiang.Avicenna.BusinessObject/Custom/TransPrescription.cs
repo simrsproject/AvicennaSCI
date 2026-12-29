@@ -10,6 +10,42 @@ namespace Temiang.Avicenna.BusinessObject
 {
     public partial class TransPrescription
     {
+        public bool LockForApproval(string prescriptionNo)
+        {
+            var pars = new esParameters();
+            pars.Add("PrescriptionNo", prescriptionNo);
+            return Load(esQueryType.Text,
+                "SELECT * FROM TransPrescription WITH (UPDLOCK, HOLDLOCK) WHERE PrescriptionNo = @PrescriptionNo", pars);
+        }
+
+        public bool HasOutstandingStockMovement()
+        {
+            var pars = new esParameters();
+            pars.Add("PrescriptionNo", PrescriptionNo);
+            pars.Add("PrescriptionCode", Reference.TransactionCode.Prescription);
+            pars.Add("ReturnCode", Reference.TransactionCode.PrescriptionReturn);
+            // Sum across batches and include reversals, including unapproval with a new return number.
+            var prescription = new TransPrescription();
+            return prescription.Load(esQueryType.Text, @"
+                SELECT p.* FROM TransPrescription p
+                WHERE p.PrescriptionNo = @PrescriptionNo AND EXISTS (
+                SELECT 1 FROM ItemMovement m
+                WHERE m.TransactionNo = @PrescriptionNo
+                  AND m.TransactionCode = @PrescriptionCode
+                  AND EXISTS (
+                    SELECT 1 FROM ItemMovement s
+                    WHERE s.ItemID = m.ItemID AND s.LocationID = m.LocationID
+                      AND ((s.TransactionNo = @PrescriptionNo
+                            AND s.TransactionCode IN (@PrescriptionCode, @ReturnCode))
+                        OR (s.TransactionCode = @ReturnCode AND EXISTS (
+                            SELECT 1 FROM TransPrescription r
+                            WHERE r.PrescriptionNo = s.TransactionNo
+                              AND r.ReferenceNo = @PrescriptionNo
+                              AND r.IsPrescriptionReturn = 1)))
+                    GROUP BY s.ItemID, s.LocationID
+                    HAVING SUM(ISNULL(s.QuantityOut, 0) - ISNULL(s.QuantityIn, 0)) > 0))", pars);
+        }
+
         public static string PrescriptionHist(string paramedicID, string registrationNo, DateTime prescriptionDate)
         {
             var query = new TransPrescriptionItemQuery("a");

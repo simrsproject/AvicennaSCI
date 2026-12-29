@@ -2,12 +2,24 @@ using System;
 using System.Data;
 using System.Linq;
 using System.Collections.Generic;
+using Temiang.Dal.Interfaces;
+using Temiang.Dal.DynamicQuery;
 using Temiang.Avicenna.BusinessObject.Common;
 
 namespace Temiang.Avicenna.BusinessObject
 {
     public partial class ItemBalance
     {
+        public bool LockForDistribution(string locationID, string itemID)
+        {
+            var pars = new esParameters();
+            pars.Add("LocationID", locationID);
+            pars.Add("ItemID", itemID);
+            // Lock before reading/calculating stock. SELECT * also locks the data row on a heap,
+            // avoiding a later key-to-row lock conversion while updating balance and min/max.
+            return Load(esQueryType.Text,
+                "SELECT * FROM ItemBalance WITH (XLOCK, HOLDLOCK) WHERE LocationID = @LocationID AND ItemID = @ItemID", pars);
+        }
 
         private const string _chargesCode = Reference.TransactionCode.Charges; //"003";
         private const string _adjustmentCode = Reference.TransactionCode.StockAdjustment; // "074";

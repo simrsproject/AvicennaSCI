@@ -79,9 +79,9 @@ namespace Temiang.Avicenna.Common.BPJS.VClaim
                     throw new InvalidOperationException("Tanggal riwayat SEP BPJS tidak valid.");
                 if (sepDate.Date <= historyEndDate) candidates.Add(Tuple.Create(sep.NoSep, sepDate));
             }
-            if (!candidates.Any())
-                throw new InvalidOperationException("Rujukan aktif ke poli " + poliCode +
-                    " ditemukan, tetapi SEP rawat jalan terkait belum ditemukan. Periksa melalui menu BPJS sebelum menerbitkan SRK.");
+            // An active referral may not have been used for outpatient care yet.
+            // Fall back only after a successful history lookup found no matching outpatient SEP.
+            if (!candidates.Any()) return registration.BpjsSepNo;
             var latestDate = candidates.Max(c => c.Item2);
             var latest = candidates.Where(c => c.Item2 == latestDate).Select(c => c.Item1).Distinct().ToList();
             if (latest.Count != 1)
