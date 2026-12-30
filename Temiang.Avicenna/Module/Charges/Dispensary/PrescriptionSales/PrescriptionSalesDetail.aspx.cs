@@ -3408,7 +3408,8 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                     args.IsCancel = true;
                     return;
                 }
-                if (entity.HasOutstandingStockMovement())
+                if (AppSession.Parameter.IsPrescriptionBlockApprovalIfStockMovementExists
+                    && entity.HasOutstandingStockMovement())
                 {
                     args.MessageText = "Stock movement already exists for this prescription. Approval stopped to prevent duplicate stock deduction. Please contact IT.";
                     args.IsCancel = true;
