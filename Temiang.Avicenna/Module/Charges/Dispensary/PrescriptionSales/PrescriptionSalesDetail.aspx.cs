@@ -3383,6 +3383,8 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
             Registration reg;
             ServiceUnit unit;
             var sukses12 = false;
+            long pharmacyTime = 0;
+            var route = Common.BPJS.Antrian.AntrolTaskQueueService.PharmacyRoute.Ignore;
             var isHasQty23Days = false;
 
             using (var trans = new esTransactionScope())
@@ -3699,50 +3701,68 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                         }
                     }
                 }
-                if (Helper.IsBpjsAntrolIntegration
-                    && AntrolTaskQueueProcessor.PharmacyQueueEnabled
-                    && !string.IsNullOrWhiteSpace(reg.AppointmentNo)
+                /* Automatic Journal Testing End */
+                // Record the pharmacy route in the stock transaction. Keep HTTP calls outside the lock.
+                if (Helper.IsBpjsAntrolIntegration && !string.IsNullOrWhiteSpace(reg.AppointmentNo)
                     && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
                 {
-                    //AntrolTaskQueueProcessor.EnqueuePharmacy(
-                    //    reg.AppointmentNo, 6, DateTimeOffset.Now.ToUnixTimeMilliseconds());
+                    pharmacyTime = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+                    route = AntrolTaskQueueProcessor.RecordPharmacy(
+                        reg.AppointmentNo, entity.PrescriptionNo, 6, pharmacyTime);
                 }
-                /* Automatic Journal Testing End */
-                //Commit if success, Rollback if failed
                 trans.Complete();
                 sukses12 = true;
             }
 
             if (sukses12)
             {
-                if (Helper.IsBpjsAntrolIntegration)
+                if (route != Common.BPJS.Antrian.AntrolTaskQueueService.PharmacyRoute.Ignore)
                 {
                     try
                     {
-                        if (!string.IsNullOrWhiteSpace(reg.AppointmentNo) && reg.SRRegistrationType != AppConstant.RegistrationType.InPatient)
+                        if (route == Common.BPJS.Antrian.AntrolTaskQueueService.PharmacyRoute.Direct)
                         {
-                            if (!AntrolTaskQueueProcessor.PharmacyQueueEnabled)
+                            var log = new WebServiceAPILog();
+                            log.DateRequest = DateTime.Now;
+                            log.IPAddress = string.Empty;
+                            log.UrlAddress = "PrescriptionSalesDetail";
+                            log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                             {
-                                var log = new WebServiceAPILog();
+                                Kodebooking = reg.AppointmentNo,
+                                Taskid = 5,
+                                Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
+                            });
+
+                            var svc = new Common.BPJS.Antrian.Service();
+                            var response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                            {
+                                Kodebooking = reg.AppointmentNo,
+                                Taskid = 5,
+                                Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
+                            });
+
+                            if (!response.Metadata.IsAntrolValid)
+                            {
+                                log = new WebServiceAPILog();
                                 log.DateRequest = DateTime.Now;
                                 log.IPAddress = string.Empty;
                                 log.UrlAddress = "PrescriptionSalesDetail";
                                 log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                 {
                                     Kodebooking = reg.AppointmentNo,
-                                    Taskid = 5,
-                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
+                                    Taskid = 4,
+                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-10).ToUnixTimeMilliseconds())
                                 });
 
-                                var svc = new Common.BPJS.Antrian.Service();
-                                var response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                                svc = new Common.BPJS.Antrian.Service();
+                                response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                 {
                                     Kodebooking = reg.AppointmentNo,
-                                    Taskid = 5,
-                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
+                                    Taskid = 4,
+                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-10).ToUnixTimeMilliseconds())
                                 });
 
-                                if (!response.Metadata.IsAntrolValid)
+                                if (response.Metadata.IsAntrolValid)
                                 {
                                     log = new WebServiceAPILog();
                                     log.DateRequest = DateTime.Now;
@@ -3751,105 +3771,83 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                     log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                     {
                                         Kodebooking = reg.AppointmentNo,
-                                        Taskid = 4,
-                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-10).ToUnixTimeMilliseconds())
+                                        Taskid = 5,
+                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
                                     });
 
                                     svc = new Common.BPJS.Antrian.Service();
                                     response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
                                     {
                                         Kodebooking = reg.AppointmentNo,
-                                        Taskid = 4,
-                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-10).ToUnixTimeMilliseconds())
+                                        Taskid = 5,
+                                        Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
                                     });
-
-                                    if (response.Metadata.IsAntrolValid)
-                                    {
-                                        log = new WebServiceAPILog();
-                                        log.DateRequest = DateTime.Now;
-                                        log.IPAddress = string.Empty;
-                                        log.UrlAddress = "PrescriptionSalesDetail";
-                                        log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
-                                        {
-                                            Kodebooking = reg.AppointmentNo,
-                                            Taskid = 5,
-                                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
-                                        });
-
-                                        svc = new Common.BPJS.Antrian.Service();
-                                        response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
-                                        {
-                                            Kodebooking = reg.AppointmentNo,
-                                            Taskid = 5,
-                                            Waktu = Convert.ToInt64(DateTimeOffset.Now.AddMinutes(-2).ToUnixTimeMilliseconds())
-                                        });
-                                    }
                                 }
-
-                                log.Response = JsonConvert.SerializeObject(response);
-                                log.Save();
                             }
+
+                            log.Response = JsonConvert.SerializeObject(response);
+                            log.Save();
+                        }
+                        {
+                            var jenisResep = "non racikan";
+                            var std = new AppStandardReferenceItem();
+                            if (std.LoadByPrimaryKey(AppEnum.StandardReference.KioskQueueFar.ToString(), entity.SRKioskQueueType))
                             {
-                                var jenisResep = "non racikan";
-                                var std = new AppStandardReferenceItem();
-                                if (std.LoadByPrimaryKey(AppEnum.StandardReference.KioskQueueFar.ToString(), entity.SRKioskQueueType))
-                                {
-                                    if (!string.IsNullOrWhiteSpace(std.Note)) jenisResep = std.Note;
-                                }
-
-                                var log = new WebServiceAPILog();
-                                log.DateRequest = DateTime.Now;
-                                log.IPAddress = string.Empty;
-                                log.UrlAddress = "PrescriptionSalesDetail";
-                                log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Farmasi.Request.Root()
-                                {
-                                    Kodebooking = reg.AppointmentNo,
-                                    Jenisresep = jenisResep,
-                                    Nomorantrean = entity.KioskQueueNo,
-                                    Keterangan = string.Empty
-                                });
-
-                                var svc = new Common.BPJS.Antrian.Service();
-                                var response = svc.TambahAntrianFarmasi(new Common.BPJS.Antrian.Farmasi.Request.Root()
-                                {
-                                    Kodebooking = reg.AppointmentNo,
-                                    Jenisresep = jenisResep,
-                                    Nomorantrean = entity.KioskQueueNo,
-                                    Keterangan = string.Empty
-                                });
-
-                                log.Response = JsonConvert.SerializeObject(response);
-                                log.Save();
+                                if (!string.IsNullOrWhiteSpace(std.Note)) jenisResep = std.Note;
                             }
-                            if (!AntrolTaskQueueProcessor.PharmacyQueueEnabled)
+
+                            var log = new WebServiceAPILog();
+                            log.DateRequest = DateTime.Now;
+                            log.IPAddress = string.Empty;
+                            log.UrlAddress = "PrescriptionSalesDetail";
+                            log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Farmasi.Request.Root()
                             {
-                                var log = new WebServiceAPILog();
-                                log.DateRequest = DateTime.Now;
-                                log.IPAddress = string.Empty;
-                                log.UrlAddress = "PrescriptionSalesDetail";
-                                log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
-                                {
-                                    Kodebooking = reg.AppointmentNo,
-                                    Taskid = 6,
-                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
-                                });
+                                Kodebooking = reg.AppointmentNo,
+                                Jenisresep = jenisResep,
+                                Nomorantrean = entity.KioskQueueNo,
+                                Keterangan = string.Empty
+                            });
 
-                                var svc = new Common.BPJS.Antrian.Service();
-                                var response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
-                                {
-                                    Kodebooking = reg.AppointmentNo,
-                                    Taskid = 6,
-                                    Waktu = Convert.ToInt64(DateTimeOffset.Now.ToUnixTimeMilliseconds())
-                                });
+                            var svc = new Common.BPJS.Antrian.Service();
+                            var response = svc.TambahAntrianFarmasi(new Common.BPJS.Antrian.Farmasi.Request.Root()
+                            {
+                                Kodebooking = reg.AppointmentNo,
+                                Jenisresep = jenisResep,
+                                Nomorantrean = entity.KioskQueueNo,
+                                Keterangan = string.Empty
+                            });
 
-                                log.Response = JsonConvert.SerializeObject(response);
-                                log.Save();
-                            }
+                            log.Response = JsonConvert.SerializeObject(response);
+                            log.Save();
+                        }
+                        if (route == Common.BPJS.Antrian.AntrolTaskQueueService.PharmacyRoute.Direct)
+                        {
+                            var log = new WebServiceAPILog();
+                            log.DateRequest = DateTime.Now;
+                            log.IPAddress = string.Empty;
+                            log.UrlAddress = "PrescriptionSalesDetail";
+                            log.Params = JsonConvert.SerializeObject(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                            {
+                                Kodebooking = reg.AppointmentNo,
+                                Taskid = 6,
+                                Waktu = pharmacyTime
+                            });
+
+                            var svc = new Common.BPJS.Antrian.Service();
+                            var response = svc.UpdateWaktuAntrian(new Common.BPJS.Antrian.Update.WaktuAntrian.Request.Root()
+                            {
+                                Kodebooking = reg.AppointmentNo,
+                                Taskid = 6,
+                                Waktu = pharmacyTime
+                            });
+
+                            log.Response = JsonConvert.SerializeObject(response);
+                            log.Save();
                         }
                     }
-                    catch (Exception e)
+                    catch (Exception ex)
                     {
-
+                        this.LogError(ex);
                     }
                 }
 
