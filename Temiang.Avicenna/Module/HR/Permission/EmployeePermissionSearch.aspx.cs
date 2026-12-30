@@ -25,8 +25,8 @@ namespace Temiang.Avicenna.Module.HR.Permission
         public override bool OnButtonOkClicked()
         {
             var query = new EmployeePermissionQuery("a");
-            var supervisor = new VwEmployeeTableQuery("b");
-            var personal = new VwEmployeeTableQuery("c");
+            var supervisor = new VwEmployeeLookupQuery("b");
+            var personal = new VwEmployeeLookupQuery("c");
             var type = new AppStandardReferenceItemQuery("d");
             var usr = new AppUserQuery("e");
 
@@ -38,23 +38,17 @@ namespace Temiang.Avicenna.Module.HR.Permission
             query.Select(
                 query.PermissionID,
                 query.PermissionDate,
-                query.SupervisorID,
                 supervisor.EmployeeName.As("SupervisorName"),
-                query.PersonID,
                 personal.EmployeeNumber,
                 personal.EmployeeName,
-                query.SRPermissionType,
                 type.ItemName.As("PermissionTypeName"),
                 query.PermissionDateFrom,
                 query.PermissionDateTo,
-                query.Notes,
                 query.IsApproved,
                 query.IsVoid,
                 query.IsVerified,
                 query.VerifiedDateTime,
-                usr.UserName.As("VerifiedBy"),
-                query.LastUpdateDateTime,
-                query.LastUpdateByUserID
+                usr.UserName.As("VerifiedBy")
                 );
 
             query.Where(query.CreatedByUserID == AppSession.UserLogin.UserID);
