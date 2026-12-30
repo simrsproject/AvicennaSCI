@@ -5261,6 +5261,11 @@ namespace Temiang.Avicenna.Common
                 get { return IsYes(AppParameter.ParameterItem.IsPrescriptionSplitBillActived); }
             }
 
+            public static bool IsPrescriptionBlockApprovalIfStockMovementExists
+            {
+                get { return IsYes(AppParameter.ParameterItem.IsPrescriptionBlockApprovalIfStockMovementExists); }
+            }
+
             public static bool IsSharePurchaseDiscToCustomer
             {
                 get { return IsYes(AppParameter.ParameterItem.IsSharePurchaseDiscToCustomer); }
