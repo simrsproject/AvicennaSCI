@@ -22,6 +22,7 @@ using System.Net.Mail;
 using System.Net.Mime;
 using Microsoft.Reporting.WebForms;
 using System.Security.Principal;
+using System.Web.UI;
 
 namespace Temiang.Avicenna.Module.Reports
 {
@@ -45,8 +46,19 @@ namespace Temiang.Avicenna.Module.Reports
             base.OnInit(e);
         }
 
+        private const int DefaultSsrsServerReportTimeoutSeconds = 1200;
+        private const int AsyncPostBackTimeoutBufferSeconds = 60;
+
         protected void Page_Load(object sender, EventArgs e)
         {
+            var ssrsServerReportTimeoutSeconds = GetSsrsServerReportTimeoutSeconds();
+
+            var scriptManager = ScriptManager.GetCurrent(this);
+            if (scriptManager != null)
+                scriptManager.AsyncPostBackTimeout = ssrsServerReportTimeoutSeconds + AsyncPostBackTimeoutBufferSeconds;
+
+            reportViewer.ServerReport.Timeout = ssrsServerReportTimeoutSeconds * 1000;
+
             if (IsPostBack) return;
 
             SaveToSepDocButtonSetting();
@@ -83,6 +95,16 @@ namespace Temiang.Avicenna.Module.Reports
             reportViewer.ServerReport.SetParameters(rptPars);
             reportViewer.ServerReport.Refresh();
             btnDirectPrint.Enabled = isDirectPrintEnable;
+        }
+
+        private static int GetSsrsServerReportTimeoutSeconds()
+        {
+            int timeoutSeconds;
+            var value = AppParameter.GetParameterValue(AppParameter.ParameterItem.SSRSServerReportTimeout);
+            if (!int.TryParse(value, out timeoutSeconds) || timeoutSeconds <= 0)
+                timeoutSeconds = DefaultSsrsServerReportTimeoutSeconds;
+
+            return timeoutSeconds;
         }
 
 

@@ -189,7 +189,23 @@ namespace Temiang.Avicenna.Module.Inventory.Warehouse
             var entity = new ItemTransaction();
             using (var trans = new esTransactionScope())
             {
-                entity.LoadByPrimaryKey(txtTransactionNo.Text);
+                if (!ValidateDistributionReference(txtReferenceNo.Text, txtTransactionNo.Text, args))
+                    return;
+                if (!entity.LoadByPrimaryKey(txtTransactionNo.Text))
+                {
+                    args.MessageText = AppConstant.Message.RecordNotExist;
+                    args.IsCancel = true;
+                    return;
+                }
+                if (!IsApprovedOrVoid(entity, args))
+                    return;
+                if (entity.ReferenceNo != txtReferenceNo.Text)
+                {
+                    args.MessageText = "Reference No. has changed. Please reload the transaction.";
+                    args.IsCancel = true;
+                    return;
+                }
+
                 entity.IsApproved = true;
                 entity.ApprovedDate = (new DateTime()).NowAtSqlServer();// DateTime.Now.Date;
                 entity.ApprovedByUserID = AppSession.UserLogin.UserID;
@@ -260,7 +276,13 @@ namespace Temiang.Avicenna.Module.Inventory.Warehouse
         }
         protected override void OnMenuUnVoidClick(ValidateArgs args)
         {
-            (new ItemTransaction()).UnVoid(txtTransactionNo.Text, AppSession.UserLogin.UserID);
+            using (var trans = new esTransactionScope())
+            {
+                if (!ValidateDistributionReference(txtReferenceNo.Text, txtTransactionNo.Text, args))
+                    return;
+                (new ItemTransaction()).UnVoid(txtTransactionNo.Text, AppSession.UserLogin.UserID);
+                trans.Complete();
+            }
         }
 
         protected override void OnMenuNewClick()
@@ -310,18 +332,6 @@ namespace Temiang.Avicenna.Module.Inventory.Warehouse
                 return;
             }
 
-            var refq = new ItemTransactionQuery();
-            refq.Where(refq.ReferenceNo == txtReferenceNo.Text, refq.IsVoid == false);
-            refq.es.Top = 1;
-            if (refq.LoadDataTable().Rows.Count > 0)
-            {
-                var r = new ItemTransaction();
-                r.Load(refq);
-                args.MessageText = "Reference No. : " + txtReferenceNo.Text + " already proceed with Transaction No. : " + r.TransactionNo;
-                args.IsCancel = true;
-                return;
-            }
-
             entity = new ItemTransaction();
             entity.AddNew();
             SetEntityValue(entity);
@@ -331,7 +341,7 @@ namespace Temiang.Avicenna.Module.Inventory.Warehouse
                 args.IsCancel = true;
                 return;
             }
-            SaveEntity(entity);
+            SaveEntity(entity, args);
         }
         protected override void OnMenuSaveEditClick(ValidateArgs args)
         {
@@ -352,7 +362,7 @@ namespace Temiang.Avicenna.Module.Inventory.Warehouse
                     args.IsCancel = true;
                     return;
                 }
-                SaveEntity(entity);
+                SaveEntity(entity, args);
             }
             else
             {
@@ -489,10 +499,61 @@ namespace Temiang.Avicenna.Module.Inventory.Warehouse
             }
         }
 
-        private void SaveEntity(ItemTransaction entity)
+        private bool ValidateDistributionReference(string referenceNo, string transactionNo, ValidateArgs args)
+        {
+            if (string.IsNullOrEmpty(referenceNo))
+            {
+                args.MessageText = "Reference No. required.";
+                args.IsCancel = true;
+                return false;
+            }
+
+            // Lock the distribution until the save or approval transaction completes.
+            var reference = new ItemTransaction();
+            if (!reference.LockDistributionReference(referenceNo) ||
+                reference.TransactionCode != BusinessObject.Reference.TransactionCode.Distribution)
+            {
+                args.MessageText = AppConstant.Message.RecordNotExist;
+                args.IsCancel = true;
+                return false;
+            }
+
+            var query = new ItemTransactionQuery();
+            query.Where(query.TransactionCode == BusinessObject.Reference.TransactionCode.DistributionConfirm,
+                query.ReferenceNo == referenceNo, query.TransactionNo != transactionNo,
+                query.Or(query.IsVoid == false, query.IsVoid.IsNull()));
+            query.es.Top = 1;
+            var entity = new ItemTransaction();
+            if (entity.Load(query))
+            {
+                args.MessageText = "Reference No. : " + referenceNo + " already proceed with Transaction No. : " + entity.TransactionNo;
+                args.IsCancel = true;
+                return false;
+            }
+            return true;
+        }
+
+        private void SaveEntity(ItemTransaction entity, ValidateArgs args = null)
         {
             using (esTransactionScope trans = new esTransactionScope())
             {
+                if (args != null)
+                {
+                    if (!ValidateDistributionReference(entity.ReferenceNo, entity.TransactionNo, args))
+                        return;
+                    if (!entity.es.IsAdded)
+                    {
+                        var current = new ItemTransaction();
+                        if (!current.LoadByPrimaryKey(entity.TransactionNo))
+                        {
+                            args.MessageText = AppConstant.Message.RecordNotExist;
+                            args.IsCancel = true;
+                            return;
+                        }
+                        if (!IsApprovedOrVoid(current, args))
+                            return;
+                    }
+                }
                 entity.Save();
                 ItemTransactionItems.Save();
 

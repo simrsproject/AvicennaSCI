@@ -27,7 +27,7 @@ namespace Temiang.Avicenna.Common.BPJS.VClaim.v11
         public string user_key { get; set; }
     }
 
-    public class Service
+    public partial class Service
     {
         private string _url = ConfigurationManager.AppSettings["BPJSServiceUrlLocation"];
         private string _urlrujukan = ConfigurationManager.AppSettings["BPJSServiceRujukanUrlLocation"];
@@ -2346,7 +2346,7 @@ namespace Temiang.Avicenna.Common.BPJS.VClaim.v11
             }
         }
 
-        public v11.RencanaKontrol.Insert.Response.Root Insert(RencanaKontrol.Insert.Request.Root root)
+        private v11.RencanaKontrol.Insert.Response.Root InsertControlLetter(RencanaKontrol.Insert.Request.Root root)
         {
             //{BASE URL}/{Service Name}/PRB/insert
             _url += "RencanaKontrol/insert";
@@ -2389,7 +2389,7 @@ namespace Temiang.Avicenna.Common.BPJS.VClaim.v11
             }
         }
 
-        public v11.RencanaKontrol.Update.Response.Root Update(RencanaKontrol.Update.Request.Root root)
+        private v11.RencanaKontrol.Update.Response.Root UpdateControlLetter(RencanaKontrol.Update.Request.Root root)
         {
             //{BASE URL}/{Service Name}/PRB/insert
             _url += "RencanaKontrol/Update";
@@ -2432,7 +2432,7 @@ namespace Temiang.Avicenna.Common.BPJS.VClaim.v11
             }
         }
 
-        public v11.RencanaKontrol.Delete.Response.Root Delete(RencanaKontrol.Delete.Request.Root root)
+        private v11.RencanaKontrol.Delete.Response.Root DeleteControlLetter(RencanaKontrol.Delete.Request.Root root)
         {
             //{BASE URL}/{Service Name}/PRB/insert
             _url += "RencanaKontrol/Delete";
