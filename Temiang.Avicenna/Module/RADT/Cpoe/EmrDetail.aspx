@@ -1598,12 +1598,21 @@
                                     ImageUrl="~/Images/Toolbar/ordering16.png" />
                                 <telerik:RadToolBarButton ID="RadToolBarButton1" runat="server" Text="Education" Value="Education"
                                     ImageUrl="~/Images/Toolbar/ordering16.png" />
+                                <telerik:RadToolBarDropDown runat="server" Text="Filter Entry By" />
+                                <telerik:RadToolBarButton runat="server" Value="filterby" Enabled="False">
+                                    <ItemTemplate>
+                                        <div style="text-align: right; font-weight: bold;">
+                                            <%=hdnFilterIntegratedNotes.Value%>
+                                        </div>
+                                    </ItemTemplate>
+                                </telerik:RadToolBarButton>
                                 <telerik:RadToolBarButton runat="server" Text="Hist" Value="IntNoteHist" Visible="false"
                                     ImageUrl="~/Images/Toolbar/history16.png" />
                                 <telerik:RadToolBarButton runat="server" Text="Refresh" Value="refresh"
                                     ImageUrl="~/Images/Toolbar/refresh16.png" />
                             </Items>
                         </telerik:RadToolBar>
+                        <asp:HiddenField runat="server" ID="hdnFilterIntegratedNotes" ClientIDMode="Static" Value="" />
                         <telerik:RadGrid ID="grdAssessment" runat="server" EnableViewState="False" Height="533px"
                             OnNeedDataSource="grdAssessment_NeedDataSource"
                             OnDeleteCommand="grdAssessment_DeleteCommand"

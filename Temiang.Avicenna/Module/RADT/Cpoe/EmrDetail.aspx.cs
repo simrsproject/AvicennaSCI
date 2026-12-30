@@ -302,6 +302,9 @@ namespace Temiang.Avicenna.Module.RADT
             // Selalu Populate toolbar Assessment
             PopulateAssessmentMenuAdd();
 
+            // Selalu Populate toolbar Filter Entry By
+            PopulateFilterIntegratedNotes();
+
             var isEmergencyReg =
                 RegistrationCurrent.SRRegistrationType == AppConstant.RegistrationType.EmergencyPatient;
 
@@ -351,6 +354,32 @@ namespace Temiang.Avicenna.Module.RADT
 
             nursingCareCtl.IsUserAddAble = IsUserAddAble;
             nursingCareCtl.IsUserEditAble = IsUserEditAble;
+        }
+
+        protected void PopulateFilterIntegratedNotes()
+        {
+            var tbiFilter = (RadToolBarDropDown)tbarAssessment.FindItemByText("Filter Entry By");
+            if (tbiFilter == null)
+                return;
+
+            tbiFilter.Buttons.Clear();
+
+            var stdiColl = new AppStandardReferenceItemCollection();
+            stdiColl.LoadByStandardReferenceID("UserType");
+
+            var btnAll = new RadToolBarButton("Show All")
+            {
+                Value = "filter_"
+            };
+            tbiFilter.Buttons.Add(btnAll);
+            foreach (AppStandardReferenceItem item in stdiColl)
+            {
+                var btn = new RadToolBarButton(item.ItemName)
+                {
+                    Value = string.Format("filter_{0}", item.ItemID)
+                };
+                tbiFilter.Buttons.Add(btn);
+            }
         }
 
         private void PopulateMenuUDD(bool isEmergencyReg)
@@ -1345,8 +1374,14 @@ WHERE src.SourceRegistrationInfoMedicID = @SourceRegistrationInfoMedicID
 
         protected void grdAssessment_NeedDataSource(object source, GridNeedDataSourceEventArgs e)
         {
+            var filterEntry = string.Empty;
+            if (!string.IsNullOrWhiteSpace(hdnFilterIntegratedNotes.Value))
+            {
+                filterEntry = hdnFilterIntegratedNotes.Value;
+            }
+
             grdAssessment.DataSource = null;
-            grdAssessment.DataSource = EmrIpDetail.RegistrationInfoMedicDataTable(RegistrationType, RegistrationNo, MergeRegistrations, PatientID, string.Empty);
+            grdAssessment.DataSource = EmrIpDetail.RegistrationInfoMedicDataTable(RegistrationType, RegistrationNo, MergeRegistrations, PatientID, filterEntry);
             PopulateEpisodeDiagnose();
             PopulatePatientAllergy();
             PopulateImmunizationHistory();
