@@ -854,8 +854,8 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                 }
 
 
-            #region height, weight, allergies
-            decimal h = 0, w = 0;
+                #region height, weight, allergies
+                decimal h = 0, w = 0;
                 string alergies = string.Empty, hl = "Cm", wl = "Kg";
                 var registrationNoList = Helper.MergeBilling.GetMergeRegistration(registrationNo);
 
@@ -3905,7 +3905,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                             //cek apakah HealthCareID == RSI && GuarantorID == B2294 (OBAT KRONIS BPJS KESEHATAN)
                             //jika iya tidak usah direct print
                             var isDirectPrint = true;
-                            if(AppSession.Parameter.HealthcareID == "RSI")
+                            if (AppSession.Parameter.HealthcareID == "RSI")
                             {
                                 var b2294 = AppSession.Parameter.GetParameterValueString(AppParameter.ParameterItem.Is23DaysPrescriptionUseChronicGuarantor);
                                 if (reg.GuarantorID == b2294)
@@ -3914,7 +3914,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                 }
                             }
 
-                            if(isDirectPrint)
+                            if (isDirectPrint)
                             {
                                 // obat dalam / putih
                                 var parWhiteEtiquette = new PrintJobParameterCollection();
@@ -3923,7 +3923,7 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
                                 parWhiteEtiquette.AddNew("p_Label", "1", null, null);
                                 PrintManager.CreatePrintJob(AppConstant.Report.PrescriptionEtiket, parWhiteEtiquette);
                             }
-                            
+
                         }
                         if (isEtiketLuar)
                         {
@@ -6875,17 +6875,94 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
             string nama = cboPoliApol.Text;
         }
 
+        //protected void cboDokterApol_ItemsRequested(object sender, RadComboBoxItemsRequestedEventArgs e)
+        //{
+        //    cboDokterApol.Items.Clear();
+
+        //    try
+        //    {
+        //        // Misalnya ambil dari poli yang sudah dipilih
+        //        string poliKode = cboPoliApol.SelectedValue;
+
+        //        if (string.IsNullOrWhiteSpace(poliKode))
+        //            return;
+
+        //        var sub = new ParamedicBridgingQuery("a");
+        //        var su = new ParamedicQuery("b");
+        //        var sup = new ServiceUnitParamedicQuery("c");
+
+        //        sub.Select(
+        //            sub.BridgingID,
+        //            "<CASE WHEN a.BridgingName = '' THEN b.ParamedicName ELSE a.BridgingName END AS ParamedicName>",
+        //            sub.ParamedicID);
+
+        //        sub.InnerJoin(su).On(
+        //            sub.ParamedicID == su.ParamedicID &&
+        //            sub.SRBridgingType.In(AppEnum.BridgingType.BPJS.ToString()));
+
+        //        // Cari mapping Service Unit berdasarkan BridgingID (Kode Poli BPJS)
+        //        var subx = new ServiceUnitBridgingQuery("a");
+        //        var sux = new ServiceUnitQuery("b");
+
+        //        subx.InnerJoin(sux).On(
+        //            subx.ServiceUnitID == sux.ServiceUnitID &&
+        //            subx.SRBridgingType.In(AppEnum.BridgingType.BPJS.ToString()));
+
+        //        subx.Where(
+        //            subx.BridgingID == poliKode,
+        //            sux.IsActive == true);
+
+        //        var bridging = new ServiceUnitBridging();
+
+        //        if (bridging.Load(subx))
+        //        {
+        //            sub.InnerJoin(sup).On(
+        //                sub.ParamedicID == sup.ParamedicID &&
+        //                sup.ServiceUnitID == bridging.ServiceUnitID);
+        //        }
+
+        //        sub.Where(string.Format(
+        //            "<CASE WHEN a.BridgingName = '' THEN b.ParamedicName ELSE a.BridgingName END LIKE '%{0}%'>",
+        //            e.Text));
+
+        //        sub.Where(su.IsActive == true);
+
+        //        DataTable dt = sub.LoadDataTable();
+
+        //        foreach (DataRow row in dt.Rows)
+        //        {
+        //            RadComboBoxItem item = new RadComboBoxItem();
+
+        //            item.Text =
+        //                (string.IsNullOrEmpty(row["BridgingID"].ToString())
+        //                    ? string.Empty
+        //                    : row["BridgingID"] + " - ")
+        //                + row["ParamedicName"];
+
+        //            item.Value = row["BridgingID"].ToString();
+
+        //            cboDokterApol.Items.Add(item);
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        // Logging
+        //    }
+        //}
+
         protected void cboDokterApol_ItemsRequested(object sender, RadComboBoxItemsRequestedEventArgs e)
         {
             cboDokterApol.Items.Clear();
 
             try
             {
-                // Misalnya ambil dari poli yang sudah dipilih
                 string poliKode = cboPoliApol.SelectedValue;
 
                 if (string.IsNullOrWhiteSpace(poliKode))
                     return;
+
+                string searchText = (e.Text ?? string.Empty).Trim();
+                string bridgingType = AppEnum.BridgingType.BPJS.ToString();
 
                 var sub = new ParamedicBridgingQuery("a");
                 var su = new ParamedicQuery("b");
@@ -6893,60 +6970,70 @@ Sys.Application.add_load(OpenAddNewRecordGrid);
 
                 sub.Select(
                     sub.BridgingID,
-                    "<CASE WHEN a.BridgingName = '' THEN b.ParamedicName ELSE a.BridgingName END AS ParamedicName>",
+                    "<COALESCE(NULLIF(a.BridgingName, ''), b.ParamedicName) AS ParamedicName>",
                     sub.ParamedicID);
 
                 sub.InnerJoin(su).On(
-                    sub.ParamedicID == su.ParamedicID &&
-                    sub.SRBridgingType.In(AppEnum.BridgingType.BPJS.ToString()));
+                    sub.ParamedicID == su.ParamedicID);
 
-                // Cari mapping Service Unit berdasarkan BridgingID (Kode Poli BPJS)
-                var subx = new ServiceUnitBridgingQuery("a");
-                var sux = new ServiceUnitQuery("b");
+                sub.InnerJoin(sup).On(
+                    sub.ParamedicID == sup.ParamedicID);
+
+                var subx = new ServiceUnitBridgingQuery("d");
+                var sux = new ServiceUnitQuery("f");
+
+                subx.Select(subx.ServiceUnitID);
 
                 subx.InnerJoin(sux).On(
-                    subx.ServiceUnitID == sux.ServiceUnitID &&
-                    subx.SRBridgingType.In(AppEnum.BridgingType.BPJS.ToString()));
+                    subx.ServiceUnitID == sux.ServiceUnitID);
 
                 subx.Where(
                     subx.BridgingID == poliKode,
+                    subx.SRBridgingType == bridgingType,
                     sux.IsActive == true);
 
-                var bridging = new ServiceUnitBridging();
+                sub.Where(
+                    sub.SRBridgingType == bridgingType,
+                    su.IsActive == true,
+                    sup.ServiceUnitID.In(subx));
 
-                if (bridging.Load(subx))
+                if (!string.IsNullOrEmpty(searchText))
                 {
-                    sub.InnerJoin(sup).On(
-                        sub.ParamedicID == sup.ParamedicID &&
-                        sup.ServiceUnitID == bridging.ServiceUnitID);
+                    string pattern = "%" + searchText + "%";
+
+                    sub.Where(
+                        sub.Or(
+                            sub.BridgingName.Like(pattern),
+                            sub.And(
+                                sub.Or(
+                                    sub.BridgingName.IsNull(),
+                                    sub.BridgingName == string.Empty),
+                                su.ParamedicName.Like(pattern))));
                 }
 
-                sub.Where(string.Format(
-                    "<CASE WHEN a.BridgingName = '' THEN b.ParamedicName ELSE a.BridgingName END LIKE '%{0}%'>",
-                    e.Text));
-
-                sub.Where(su.IsActive == true);
+                sub.es.Distinct = true;
 
                 DataTable dt = sub.LoadDataTable();
 
                 foreach (DataRow row in dt.Rows)
                 {
-                    RadComboBoxItem item = new RadComboBoxItem();
+                    string kodeDokter = Convert.ToString(row["BridgingID"]);
+                    string namaDokter = Convert.ToString(row["ParamedicName"]);
 
-                    item.Text =
-                        (string.IsNullOrEmpty(row["BridgingID"].ToString())
-                            ? string.Empty
-                            : row["BridgingID"] + " - ")
-                        + row["ParamedicName"];
-
-                    item.Value = row["BridgingID"].ToString();
+                    RadComboBoxItem item = new RadComboBoxItem
+                    {
+                        Text = string.IsNullOrEmpty(kodeDokter)
+                            ? namaDokter
+                            : kodeDokter + " - " + namaDokter,
+                        Value = kodeDokter
+                    };
 
                     cboDokterApol.Items.Add(item);
                 }
             }
             catch (Exception ex)
             {
-                // Logging
+                System.Diagnostics.Trace.TraceError("cboDokterApol_ItemsRequested gagal: {0}", ex.ToString());
             }
         }
 

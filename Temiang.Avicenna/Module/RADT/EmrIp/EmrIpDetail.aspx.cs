@@ -985,7 +985,12 @@ namespace Temiang.Avicenna.Module.RADT.EmrIp
             litDiagnosis.Text = EpisodeDiagnose.DiagnoseSummaryHtml(RegistrationNo);
             litWorkDiagnosis.Text = RegistrationInfoMedicDiagnose.DiagnoseSummaryHtml(RegistrationNo);
             litInitialDiagnose.Text = RegistrationCurrent.InitialDiagnose;
-            fsSuggestion.Visible = AppSession.Parameter.IsUsingSuggestion;
+            // Jangan gunakan fsSuggestion.Visible = false karena litSuggestion terdaftar
+            // sebagai AjaxUpdatedControl; panel UpdatePanel-nya harus tetap dirender.
+            if (AppSession.Parameter.IsUsingSuggestion)
+                fsSuggestion.Style.Remove("display");
+            else
+                fsSuggestion.Style["display"] = "none";
             litSuggestion.Text = RegistrationCurrent.Suggestion;
         }
 
