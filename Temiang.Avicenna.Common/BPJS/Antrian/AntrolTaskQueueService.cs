@@ -139,8 +139,9 @@ public static partial class AntrolTaskQueueService
         parameters.Add("TaskId", task, esParameterDirection.Input, System.Data.DbType.Int32, 0);
         parameters.Add("EventMs", eventMs, esParameterDirection.Input, System.Data.DbType.Int64, 0);
         parameters.Add("UseQueue", PharmacyQueueEnabled, esParameterDirection.Input, System.Data.DbType.Boolean, 0);
-        var result = new Temiang.Dal.Core.esUtility().FillDataTable(Temiang.Dal.DynamicQuery.esQueryType.StoredProcedure,
-            "dbo.BpjsAntrolRecordPharmacy", parameters);
+        // The DAL quotes schema and procedure names separately.
+        var result = new Temiang.Dal.Core.esUtility().FillDataTable(
+            "dbo", "BpjsAntrolRecordPharmacy", parameters);
         switch (result.Rows[0]["Route"] as string)
         {
             case "Queue": return PharmacyRoute.Queue;
